@@ -528,16 +528,65 @@ void Localization::setDefaultLocalization() {
 }
 
 bool Localization::loadLocalization(char *localization, CInfoText *infoTexts) {
+  FILE *debug = fopen("/tmp/cytadela_debug.log", "a");
+  if (debug) {
+    fprintf(debug,
+            "loadLocalization() called with localization='%s', mInfoTexts=%p\n",
+            localization, (void *)mInfoTexts);
+    fclose(debug);
+  }
+
   mInfoTexts = infoTexts;
+
+  FILE *debug3 = fopen("/tmp/cytadela_debug.log", "a");
+  if (debug3) {
+    fprintf(debug3, "After mInfoTexts=%p assignment\n", (void *)mInfoTexts);
+    fclose(debug3);
+  }
+
   if (mInfoTexts == 0) {
+    FILE *debug = fopen("/tmp/cytadela_debug.log", "a");
+    if (debug) {
+      fprintf(debug, "loadLocalization: mInfoTexts is NULL, returning false\n");
+      fclose(debug);
+    }
     mError = LOC_ERR_INVALID_ARGUMENT;
     return false;
   }
+
+  // Debug: check pointers before strcmp
+  FILE *debug2 = fopen("/tmp/cytadela_debug.log", "a");
+  if (debug2) {
+    fprintf(debug2,
+            "About to strcmp: mCurrentLocalization=%p, localization=%p\n",
+            (void *)mCurrentLocalization, (void *)localization);
+    if (localization != NULL && mCurrentLocalization != NULL) {
+      fprintf(debug2,
+              "  Values: mCurrentLocalization='%s', localization='%s'\n",
+              mCurrentLocalization, localization);
+    } else {
+      fprintf(debug2, "  One or both pointers are NULL!\n");
+    }
+    fclose(debug2);
+  }
+
   // if trying to set already set localization
-  if (strcmp(mCurrentLocalization, localization) == 0)
+  if (strcmp(mCurrentLocalization, localization) == 0) {
+    FILE *debug = fopen("/tmp/cytadela_debug.log", "a");
+    if (debug) {
+      fprintf(debug, "loadLocalization: already set to %s, returning true\n",
+              localization);
+      fclose(debug);
+    }
     return true;
+  }
   // if default localization chosen
   if (strcmp(localization, CYTADELA_DEFAULT_LOCALIZATION) == 0) {
+    FILE *debug = fopen("/tmp/cytadela_debug.log", "a");
+    if (debug) {
+      fprintf(debug, "loadLocalization: loading default POLISH\n");
+      fclose(debug);
+    }
     memset(mLocalizationAvailable, 0, sizeof(mLocalizationAvailable));
     setDefaultLocalization();
     sprintf(mCurrentLocalization, CYTADELA_DEFAULT_LOCALIZATION);

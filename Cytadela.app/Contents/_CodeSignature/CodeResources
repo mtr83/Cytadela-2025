@@ -634,10 +634,10 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			/bRJ5T3s7MysgMIDtVY3LIIaXhI=
+			lS511cI0UrP12EW3wGc1m4w2fUM=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"fdb449e53dececccac80c203b556372c821a5e12"</string>
+			<string>cdhash H"952e75d5c23452b3f5d845b7c067359b8c367d43"</string>
 		</dict>
 		<key>MacOS/plugins/liba52_plugin.dylib</key>
 		<dict>

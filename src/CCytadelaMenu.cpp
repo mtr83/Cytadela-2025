@@ -295,6 +295,12 @@ CCytadelaMenu::CCytadelaMenu()
 }
 
 bool CCytadelaMenu::initMenu(const char **saveNames) {
+  FILE *debug = fopen("/tmp/cytadela_debug.log", "a");
+  if (debug) {
+    fprintf(debug, "initMenu() called\n");
+    fclose(debug);
+  }
+
   // load all menu images
   // menu background
   const char *mfaFilePath = "tex/Menu.far";
