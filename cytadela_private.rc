@@ -1,0 +1,36 @@
+/* THIS FILE WILL BE OVERWRITTEN BY DEV-C++ */
+/* DO NOT EDIT! */
+
+#include <windows.h> // include for version info constants
+
+#include "cytadela_private.rc"
+
+//
+// TO CHANGE VERSION INFORMATION, EDIT PROJECT OPTIONS...
+//
+1 VERSIONINFO
+FILEVERSION 1,1,0,0
+PRODUCTVERSION 1,1,0,0
+FILETYPE VFT_APP
+{
+  BLOCK "StringFileInfo"
+	 {
+		 BLOCK "040904E4"
+		 {
+			 VALUE "CompanyName", ""
+			 VALUE "FileVersion", "1.1.0"
+			 VALUE "FileDescription", "Cytadela - a conversion of an Amiga game"
+			 VALUE "InternalName", "cytadela"
+			 VALUE "LegalCopyright", "(C) 2003-2013 Tomasz Kazmierczak, (C) 2006 Kamil Pawlowski, (C) 2009 Marcin Sekalski, (C) 2009-2010 Tomasz Wisniewski"
+			 VALUE "LegalTrademarks", ""
+			 VALUE "OriginalFilename", "cytadela.exe"
+			 VALUE "ProductName", "cytadela"
+			 VALUE "ProductVersion", "1.1.0"
+		 }
+	 }
+  BLOCK "VarFileInfo"
+	 {
+		 VALUE "Translation", 0x0409, 1252
+	 }
+}
+

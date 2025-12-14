@@ -1,0 +1,17 @@
+This is a source tree of 'Cytadela' project.
+
+Cytadela is a free software ('free' as in 'freedom') and it is distributed under
+the terms of the GNU General Public License version 3 (GNU GPL v3) or (at your
+option) any later version of the license.
+
+The GNU GPL generally says that you are free to use this software, distribute it
+or modify it. But, what is an obvious thing when it comes to freedom, you
+cannot take away those freedoms from other people - that means if you distribute
+a copy of the software, either verbatim or modified, you must do it under the
+same conditions (the same license).
+
+See the COPYING file for the full text of the license. Moreover, in data/doc/
+subdirectory you can find the game's documentation.
+
+By using, distribuing or modifying this software you agree to the terms of the
+GNU GPL.
