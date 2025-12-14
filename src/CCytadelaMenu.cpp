@@ -27,9 +27,22 @@
 CCytadelaMenu::CCytadelaMenu()
     : mSDL(CSDLClass::instance()), mConfig(CCytadelaConfig::instance()),
       mLocalization(Localization::instance()) {
+  FILE *debug = fopen("/tmp/cytadela_debug.log", "a");
+  if (debug) {
+    fprintf(debug, "CCytadelaMenu constructor started\n");
+    fclose(debug);
+  }
+
   // menu texts and text positions
   // MAIN MENU
   const char *text = mLocalization->getText(LOC_MENU_START);
+
+  FILE *debug2 = fopen("/tmp/cytadela_debug.log", "a");
+  if (debug2) {
+    fprintf(debug2, "After getText(LOC_MENU_START), text=%p\n", (void *)text);
+    fclose(debug2);
+  }
+
   sprintf(mMenuTexts[MENU_MAIN][0], "%s", text);
   mMenuTextsXOffs[MENU_MAIN][0] = 120 - (strlen(text) * 8);
 

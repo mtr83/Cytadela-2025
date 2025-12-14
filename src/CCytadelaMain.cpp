@@ -447,9 +447,22 @@ AfterCheck:
     mLocalization->setDefaultLocalization();
     while (SDLK_RETURN != mSDL->readInputMenu())
       ;
-  } else
+  } else {
     fprintf(stdout, "Chosen localization: %s\n", localizationName);
+    FILE *debug = fopen("/tmp/cytadela_debug.log", "a");
+    if (debug) {
+      fprintf(debug, "After loadLocalization, about to setLocalization\n");
+      fclose(debug);
+    }
+  }
+
   config->setLocalization(localizationName);
+
+  FILE *debug2 = fopen("/tmp/cytadela_debug.log", "a");
+  if (debug2) {
+    fprintf(debug2, "After config->setLocalization\n");
+    fclose(debug2);
+  }
 
   fprintf(stdout, "Initial check and configuration finished successfuly!\n");
   fprintf(stdout,
@@ -1140,11 +1153,29 @@ void CCytadelaMain::runMain() {
       }
     }
     const char *saveNames[NumberOfSaves];
+    FILE *debug = fopen("/tmp/cytadela_debug.log", "a");
+    if (debug) {
+      fprintf(debug, "Starting saveNames loop, NumberOfSaves=%d\n",
+              NumberOfSaves);
+      fclose(debug);
+    }
+
     for (uint32_t i = 0; i < NumberOfSaves; ++i) {
+      FILE *debug2 = fopen("/tmp/cytadela_debug.log", "a");
+      if (debug2) {
+        fprintf(debug2, "Loop iteration i=%d\n", i);
+        fclose(debug2);
+      }
+
       uint8_t level = saveFile.getSave(i).level;
-      if (level == NO_LEVEL)
+      if (level == NO_LEVEL) {
+        FILE *debug3 = fopen("/tmp/cytadela_debug.log", "a");
+        if (debug3) {
+          fprintf(debug3, "About to call getText(LOC_SAVE_EMPTY)\n");
+          fclose(debug3);
+        }
         saveNames[i] = mLocalization->getText(LOC_SAVE_EMPTY);
-      else
+      } else
         saveNames[i] = mSaveNames[level];
     }
 
