@@ -61,7 +61,24 @@ bool CSDLClass::init() {
   // sizes for OpenGL (we need at least one of them)
   flags &= ~SDL_DOUBLEBUF;
   flags |= SDL_OPENGL;
+
+  // Cytadela 2025: Get native desktop resolution for true fullscreen
+  const SDL_VideoInfo *videoInfo = SDL_GetVideoInfo();
+  static char nativeW[16], nativeH[16];
+  static int32_t nativeWidth = 1920, nativeHeight = 1080; // fallback
+  if (videoInfo && videoInfo->current_w > 0 && videoInfo->current_h > 0) {
+    nativeWidth = videoInfo->current_w;
+    nativeHeight = videoInfo->current_h;
+    fprintf(stdout,
+            "Cytadela 2025: Native display resolution detected: %dx%d\n",
+            nativeWidth, nativeHeight);
+  }
+  sprintf(nativeW, "%d", nativeWidth);
+  sprintf(nativeH, "%d", nativeHeight);
+
   static ScreenSize sizes[] = {
+      // Native resolution first for true fullscreen
+      {{nativeW, nativeH}, {0, 0}, true}, // Will be filled in below
       {{CSDL_DEFAULT_SCREEN_W_TXT, CSDL_DEFAULT_SCREEN_H_TXT},
        {CSDL_DEFAULT_SCREEN_W, CSDL_DEFAULT_SCREEN_H},
        true},
@@ -77,7 +94,14 @@ bool CSDLClass::init() {
       {{"1600", "1200"}, {1600, 1200}, true},
       {{"1920", "1080"}, {1920, 1080}, true},
       {{"1920", "1200"}, {1920, 1200}, true},
-      {{"2048", "1536"}, {2048, 1536}, true}};
+      {{"2048", "1536"}, {2048, 1536}, true},
+      {{"2560", "1440"}, {2560, 1440}, true},
+      {{"3440", "1440"}, {3440, 1440}, true},
+      {{"3840", "2160"}, {3840, 2160}, true}};
+  // Set native resolution in first entry
+  sizes[0].resolution[0] = nativeWidth;
+  sizes[0].resolution[1] = nativeHeight;
+
   bool anySizeAvailable = false;
   // how many sizes the ScreenSizes array consists of?
   mScreenSizesCount = sizeof(sizes) / sizeof(ScreenSize);

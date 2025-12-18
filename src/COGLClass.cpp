@@ -254,15 +254,15 @@ void COGLClass::dissolveFrame(DissolveType disType, float fadeValue) {
 }
 
 void COGLClass::projectionMatrix(GLsizei width, GLsizei height) {
-  // set the viewport
-  glViewport(0, (GLsizei)(height * 0.2f), width, (GLsizei)(height * 0.8f));
+  // Cytadela 2025: Use full screen viewport (no letterbox)
+  glViewport(0, 0, width, height);
 
   // set the projection matrix
   glMatrixMode(GL_PROJECTION);
   glLoadIdentity();
 
-  float aspectRatio =
-      (height != 0) ? (float)width / (height * 0.8) : (float)width;
+  // Calculate aspect ratio from full screen dimensions
+  float aspectRatio = (height != 0) ? (float)width / height : (float)width;
   gluPerspective(45.0f, aspectRatio, 1.0f, 3200.0f);
   // now calculate cosinus of horizontal view angle
   // coshva = 1 / sqrt(l^2 + 1); l = aspectRatio / tan(fovy);
@@ -832,9 +832,8 @@ void COSDClass::enable2D() {
 }
 
 void COSDClass::disable2D() {
-  // set the viewport back to its original size and position
-  glViewport(0, (GLsizei)(mScreenH * 0.2f), mScreenW,
-             (GLsizei)(mScreenH * 0.8f));
+  // Cytadela 2025: Restore full screen viewport
+  glViewport(0, 0, mScreenW, mScreenH);
   // every matrix mode has its own stack, so the order doesn't matter;
   // the modelview matrix is poped at the end so we don't need to set is as
   // the current matrix mode again
