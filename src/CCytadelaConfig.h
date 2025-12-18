@@ -50,6 +50,8 @@ private:
   float *mFOVSettings;
   // audio
   bool mAudioStatus;
+  // Cytadela 2025: Texture quality (0 = normal, 1 = HD/upscaled)
+  int32_t mTextureQuality;
   // path to sys/ directory
   char mConfigFilePath[FILENAME_MAX];
   // init flag
@@ -71,6 +73,10 @@ public:
   float getFOV() { return mFOV; } // Cytadela 2025
   bool getAudioStatus() { return mAudioStatus; }
   bool isFullScreen() { return mFullScreen; }
+  int32_t getTextureQuality() {
+    return mTextureQuality;
+  } // Cytadela 2025: 0=normal, 1=HD
+  bool isHDTextures() { return mTextureQuality == 1; } // Cytadela 2025
 
   // set settings
   void setScreenSize(int32_t width, int32_t height);
@@ -85,6 +91,12 @@ public:
     mFullScreen = not mFullScreen;
     return mFullScreen;
   }
+  void setTextureQuality(int32_t quality) {
+    mTextureQuality = quality;
+  } // Cytadela 2025
+  void toggleTextureQuality() {
+    mTextureQuality = (mTextureQuality == 0) ? 1 : 0;
+  } // Cytadela 2025
 
   // other functions
   void setNextGameSpeed();
