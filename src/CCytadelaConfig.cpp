@@ -155,7 +155,8 @@ void CCytadelaConfig::init(char *sysDirPath) {
   mFOVSetting = 2; // 40 degrees
   mFOV = fovSettings[2];
   // Cytadela 2025: default texture quality (0 = normal, 1 = HD)
-  mTextureQuality = 1; // HD textures enabled by default
+  // HD textures disabled for now - need render scaling implementation
+  mTextureQuality = 0; // Normal textures (HD needs render-time scaling)
 
   // try to load the config file
   ifstream configFile(mConfigFilePath);
