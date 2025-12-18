@@ -211,7 +211,7 @@ bool CCytadelaMain::configScreen(CCytadelaConfig *config) {
   // Cytadela 2025: resolve texture path for HD textures
   char hdPathBuf[256];
   const char *menuFarPath =
-      mConfig->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
+      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   // load startup screen
   if (not mSDL->mImgArray.loadImg(menuFarPath, "config.tga", imgNum)) {
     fprintf(stdout, "\nError: Could not load menu image!\nExiting...\n");
@@ -507,8 +507,12 @@ bool CCytadelaMain::startupScreen() {
   fprintf(stdout, "Displaying startup screen:\n");
   fprintf(stdout, "Initializing...   \n");
   uint32_t imgNum;
+  // Cytadela 2025: resolve texture path for HD textures
+  char hdPathBuf[256];
+  const char *menuFarPath =
+      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   // load startup screen
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "cytadela.tga", imgNum))
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "cytadela.tga", imgNum))
     return false;
   if (not mSDL->loadMusic("music/Intro.mod")) {
     mSDL->mImgArray.free();
@@ -599,8 +603,12 @@ bool CCytadelaMain::startupScreen() {
 
 bool CCytadelaMain::controllersScreen() {
   uint32_t imgNum;
+  // Cytadela 2025: resolve texture path for HD textures
+  char hdPathBuf[256];
+  const char *menuFarPath =
+      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   // load the first screen
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "info1.tga", imgNum))
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "info1.tga", imgNum))
     return false;
 
   // display it (with animation)
@@ -621,7 +629,7 @@ bool CCytadelaMain::controllersScreen() {
     ;
 
   // load the second screen
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "info2.tga", imgNum)) {
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "info2.tga", imgNum)) {
     mSDL->mImgArray.free();
     return false;
   }
@@ -649,8 +657,12 @@ bool CCytadelaMain::controllersScreen() {
 
 bool CCytadelaMain::endLevel() {
   uint32_t imgNum, font, endCur, saveCur;
+  // Cytadela 2025: resolve texture path for HD textures
+  char hdPathBuf[256];
+  const char *menuFarPath =
+      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   // load end-level screen, etc.
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "info.tga", imgNum))
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "info.tga", imgNum))
     return false;
   // load font for chosen localization
   char fontPath[FILENAME_MAX];
@@ -658,9 +670,9 @@ bool CCytadelaMain::endLevel() {
           mLocalization->getCurrentLocalization());
   if (not mSDL->mImgArray.loadImg(fontPath, "endfont.tga", font))
     return false;
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "endcur.tga", endCur))
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "endcur.tga", endCur))
     return false;
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "savecur.tga", saveCur))
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "savecur.tga", saveCur))
     return false;
   if (not mSDL->loadMusic("music/EndLevel.mod"))
     return false;
@@ -845,9 +857,13 @@ bool CCytadelaMain::saveScreen(uint32_t *imgNums) {
 
 bool CCytadelaMain::chooseComplex() {
   uint32_t mapImg, cursorImg, fontImg;
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "map.tga", mapImg))
+  // Cytadela 2025: resolve texture path for HD textures
+  char hdPathBuf[256];
+  const char *menuFarPath =
+      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "map.tga", mapImg))
     return false;
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "mapcur.tga", cursorImg))
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "mapcur.tga", cursorImg))
     return false;
   // load font for chosen localization
   char fontPath[FILENAME_MAX];
@@ -1023,12 +1039,16 @@ void CCytadelaMain::animateMapCursor(uint32_t cursorImg, uint32_t *lastTime,
 
 bool CCytadelaMain::gameOver() {
   uint32_t bkgndImg, gameImg, overImg;
+  // Cytadela 2025: resolve texture path for HD textures
+  char hdPathBuf[256];
+  const char *menuFarPath =
+      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   // load startup screen
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "gameover.tga", bkgndImg))
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "gameover.tga", bkgndImg))
     return false;
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "game.tga", gameImg))
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "game.tga", gameImg))
     return false;
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "over.tga", overImg))
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "over.tga", overImg))
     return false;
   if (not mSDL->loadMusic("music/GameOver.mod"))
     return false;
@@ -1138,7 +1158,11 @@ bool CCytadelaMain::playOutro() {
 // max 40 chars
 bool CCytadelaMain::errorScreen(const char *errText) {
   uint32_t fontImg;
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "configfont.tga", fontImg))
+  // Cytadela 2025: resolve texture path for HD textures
+  char hdPathBuf[256];
+  const char *menuFarPath =
+      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "configfont.tga", fontImg))
     return false;
 
   mSDL->blackScreen();

@@ -103,6 +103,26 @@ public:
     return normalPath; // Return original if pattern doesn't match
   }
 
+  // Cytadela 2025: Check if HD textures are available
+  // Returns true if tex_hd/Menu_hd.far exists
+  bool checkHDTexturesAvailable() {
+    FILE *f = fopen("tex_hd/Menu_hd.far", "rb");
+    if (f) {
+      fclose(f);
+      return true;
+    }
+    return false;
+  }
+
+  // Cytadela 2025: Initialize HD textures based on availability
+  void initHDTextures() {
+    if (mTextureQuality == 1 && !checkHDTexturesAvailable()) {
+      fprintf(stderr,
+              "HD textures enabled but not found, falling back to normal\n");
+      mTextureQuality = 0;
+    }
+  }
+
   // set settings
   void setScreenSize(int32_t width, int32_t height);
   void setLocalization(char *localization);
