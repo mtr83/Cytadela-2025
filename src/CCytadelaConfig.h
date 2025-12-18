@@ -24,6 +24,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h> // Cytadela 2025: for getTexturePath()
 
 class CCytadelaConfig {
 private:
@@ -77,6 +78,30 @@ public:
     return mTextureQuality;
   } // Cytadela 2025: 0=normal, 1=HD
   bool isHDTextures() { return mTextureQuality == 1; } // Cytadela 2025
+
+  // Cytadela 2025: Resolve texture path to HD version if enabled
+  // Input: "tex/Gfx.far" -> Output: "tex_hd/Gfx_hd.far" (if HD enabled)
+  const char *getTexturePath(const char *normalPath, char *buffer,
+                             size_t bufferSize) {
+    if (!isHDTextures() || !normalPath) {
+      return normalPath; // Return original path if HD disabled
+    }
+    // Check if path starts with "tex/"
+    if (strncmp(normalPath, "tex/", 4) == 0) {
+      // Extract archive name without .far extension
+      const char *filename = normalPath + 4; // Skip "tex/"
+      size_t len = strlen(filename);
+      if (len > 4 && strcmp(filename + len - 4, ".far") == 0) {
+        // Build HD path: tex_hd/X_hd.far
+        char basename[256];
+        strncpy(basename, filename, len - 4);
+        basename[len - 4] = '\0';
+        snprintf(buffer, bufferSize, "tex_hd/%s_hd.far", basename);
+        return buffer;
+      }
+    }
+    return normalPath; // Return original if pattern doesn't match
+  }
 
   // set settings
   void setScreenSize(int32_t width, int32_t height);

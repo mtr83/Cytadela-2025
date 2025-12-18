@@ -208,13 +208,16 @@ bool CCytadelaMain::configScreen(CCytadelaConfig *config) {
 
   fprintf(stdout, "Initializing configuration menu...\n");
   uint32_t imgNum, fontImgNum;
+  // Cytadela 2025: resolve texture path for HD textures
+  char hdPathBuf[256];
+  const char *menuFarPath =
+      mConfig->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   // load startup screen
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "config.tga", imgNum)) {
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "config.tga", imgNum)) {
     fprintf(stdout, "\nError: Could not load menu image!\nExiting...\n");
     return false;
   }
-  if (not mSDL->mImgArray.loadImg("tex/Menu.far", "configfont.tga",
-                                  fontImgNum)) {
+  if (not mSDL->mImgArray.loadImg(menuFarPath, "configfont.tga", fontImgNum)) {
     mSDL->mImgArray.free();
     fprintf(stdout, "\nError: Could not load font image!\nExiting...\n");
     return false;
