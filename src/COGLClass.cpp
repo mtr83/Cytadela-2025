@@ -830,7 +830,19 @@ void COSDClass::enable2D() {
   glMatrixMode(GL_PROJECTION);
   glPushMatrix();
   glLoadIdentity();
-  glOrtho(0.0, 320.0, 0.0, 200.0, 1.0, -1.0);
+
+  // Cytadela 2025: Aspect-ratio-aware ortho projection
+  // Keep height at 200 units, adjust width based on screen aspect ratio
+  // This prevents HUD stretching on widescreen displays
+  float screenAspect =
+      (mScreenH > 0) ? (float)mScreenW / (float)mScreenH : 1.6f;
+  float virtualHeight = 200.0f;
+  float virtualWidth =
+      virtualHeight * screenAspect; // e.g., 356 for 16:9, 320 for 4:3
+
+  // Center the original 320-unit HUD within the wider virtual space
+  float offsetX = (virtualWidth - 320.0f) / 2.0f;
+  glOrtho(-offsetX, 320.0 + offsetX, 0.0, 200.0, 1.0, -1.0);
 
   glMatrixMode(GL_MODELVIEW);
   glPushMatrix();
