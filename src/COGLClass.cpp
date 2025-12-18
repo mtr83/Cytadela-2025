@@ -831,22 +831,33 @@ void COSDClass::enable2D() {
   glPushMatrix();
   glLoadIdentity();
 
-  // Cytadela 2025: Aspect-ratio-aware ortho projection
-  // Keep height at 200 units, adjust width based on screen aspect ratio
-  // This prevents HUD stretching on widescreen displays
+  // Cytadela 2025: Scale HUD based on screen resolution
+  // At higher resolutions, increase virtual space to make HUD smaller
+  // Base: 200p -> 200 virtual height (original size at 640x200)
+  // 1440p -> ~7x smaller HUD
+  float baseHeight = 200.0f;
+  float scaleFactor = (float)mScreenH / baseHeight;
+  float virtualHeight = 200.0f * scaleFactor;
+
+  // Calculate virtual width from aspect ratio
   float screenAspect =
       (mScreenH > 0) ? (float)mScreenW / (float)mScreenH : 1.6f;
-  float virtualHeight = 200.0f;
-  float virtualWidth =
-      virtualHeight * screenAspect; // e.g., 356 for 16:9, 320 for 4:3
+  float virtualWidth = virtualHeight * screenAspect;
 
-  // Center the original 320-unit HUD within the wider virtual space
-  float offsetX = (virtualWidth - 320.0f) / 2.0f;
-  glOrtho(-offsetX, 320.0 + offsetX, 0.0, 200.0, 1.0, -1.0);
+  // Scale the HUD coordinates to match the larger virtual space
+  // Original HUD is 320x40 at bottom; now it will be scaleFactor times larger
+  // in virtual coords
+  float scaledHudWidth = 320.0f * scaleFactor;
+  float offsetX = (virtualWidth - scaledHudWidth) / 2.0f;
+
+  glOrtho(-offsetX, scaledHudWidth + offsetX, 0.0, virtualHeight, 1.0, -1.0);
 
   glMatrixMode(GL_MODELVIEW);
   glPushMatrix();
   glLoadIdentity();
+
+  // Cytadela 2025: Scale all HUD drawing to match the new virtual space
+  glScalef(scaleFactor, scaleFactor, 1.0f);
 }
 
 void COSDClass::disable2D() {

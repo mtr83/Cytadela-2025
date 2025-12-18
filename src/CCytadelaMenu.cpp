@@ -88,6 +88,9 @@ CCytadelaMenu::CCytadelaMenu()
   mMenuTextsXOffs[MENU_SETTINGS][2] = 120 - (strlen(text) * 8);
 
   text = mLocalization->getText(LOC_MENU_AUDIO_SETTINGS);
+  // Cytadela 2025: Fallback if localization is missing
+  if (!text || strlen(text) == 0)
+    text = "UST. DZWIEKU";
   sprintf(mMenuTexts[MENU_SETTINGS][3], "%s", text);
   mMenuTextsXOffs[MENU_SETTINGS][3] = 120 - (strlen(text) * 8);
 
@@ -394,9 +397,14 @@ bool CCytadelaMenu::initMenu(const char **saveNames) {
 
   // audio settings
   bool audio = mConfig->getAudioStatus();
-  sprintf(mMenuTexts[MENU_AUDIO][0], "%s",
-          audio ? mLocalization->getText(LOC_YES)
-                : mLocalization->getText(LOC_NO));
+  // Cytadela 2025: Fallback for audio status text
+  const char *yesText = mLocalization->getText(LOC_YES);
+  const char *noText = mLocalization->getText(LOC_NO);
+  if (!yesText || strlen(yesText) == 0)
+    yesText = "TAK";
+  if (!noText || strlen(noText) == 0)
+    noText = "NIE";
+  sprintf(mMenuTexts[MENU_AUDIO][0], "%s", audio ? yesText : noText);
   mMenuTextsXOffs[MENU_AUDIO][0] =
       120 - (strlen(mMenuTexts[MENU_AUDIO][0]) * 8);
 
@@ -668,9 +676,14 @@ void CCytadelaMenu::changeMouseSpeed() {
 
 void CCytadelaMenu::changeAudioStatus() {
   bool audio = mConfig->changeAudioStatus();
-  sprintf(mMenuTexts[MENU_AUDIO][0], "%s",
-          audio ? mLocalization->getText(LOC_YES)
-                : mLocalization->getText(LOC_NO));
+  // Cytadela 2025: Fallback for audio status text
+  const char *yesText = mLocalization->getText(LOC_YES);
+  const char *noText = mLocalization->getText(LOC_NO);
+  if (!yesText || strlen(yesText) == 0)
+    yesText = "TAK";
+  if (!noText || strlen(noText) == 0)
+    noText = "NIE";
+  sprintf(mMenuTexts[MENU_AUDIO][0], "%s", audio ? yesText : noText);
   mMenuTextsXOffs[MENU_AUDIO][0] =
       120 - (strlen(mMenuTexts[MENU_AUDIO][0]) * 8);
   updateMenuScreen();
