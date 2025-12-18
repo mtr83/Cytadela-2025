@@ -370,6 +370,11 @@ bool CCytadelaMenu::initMenu(const char **saveNames) {
     text = mLocalization->getText(LOC_MENU_WINDOWED);
   sprintf(mMenuTexts[MENU_VIDEO][1], "%s", text);
   mMenuTextsXOffs[MENU_VIDEO][1] = 120 - (strlen(text) * 8);
+  // Cytadela 2025: FOV setting
+  float fov = mConfig->getFOV();
+  sprintf(mMenuTexts[MENU_VIDEO][2], "FOV: %.0f", fov);
+  mMenuTextsXOffs[MENU_VIDEO][2] =
+      120 - (strlen(mMenuTexts[MENU_VIDEO][2]) * 8);
 
   // SPEED SETTINGS menu
   // get the game speed setting from the config - not used any more
@@ -532,6 +537,8 @@ MenuAction CCytadelaMenu::enter() {
       changeScreenSize();
     if (mSelItem == 1)
       toggleFullScreen();
+    if (mSelItem == 2)
+      changeFOV(); // Cytadela 2025
     if (mSelItem == 5) {
       mMenu = MENU_SETTINGS;
       mSelItem = 1;
@@ -628,6 +635,16 @@ void CCytadelaMenu::toggleFullScreen() {
   }
   sprintf(mMenuTexts[MENU_VIDEO][1], "%s", text);
   mMenuTextsXOffs[MENU_VIDEO][1] = 120 - (strlen(text) * 8);
+  updateMenuScreen();
+}
+
+// Cytadela 2025: FOV adjustment
+void CCytadelaMenu::changeFOV() {
+  mConfig->setNextFOV();
+  float fov = mConfig->getFOV();
+  sprintf(mMenuTexts[MENU_VIDEO][2], "FOV: %.0f", fov);
+  mMenuTextsXOffs[MENU_VIDEO][2] =
+      120 - (strlen(mMenuTexts[MENU_VIDEO][2]) * 8);
   updateMenuScreen();
 }
 

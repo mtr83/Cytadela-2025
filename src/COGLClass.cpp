@@ -26,6 +26,7 @@
 #endif
 
 #include "COGLClass.h"
+#include "CCytadelaConfig.h" // Cytadela 2025: For FOV setting
 #include "farread.h"
 #include <SDL_video.h>
 #include <algorithm>
@@ -261,13 +262,18 @@ void COGLClass::projectionMatrix(GLsizei width, GLsizei height) {
   glMatrixMode(GL_PROJECTION);
   glLoadIdentity();
 
+  // Cytadela 2025: Get FOV from config (adjustable in video settings)
+  float fov = CCytadelaConfig::instance()->getFOV();
+
   // Calculate aspect ratio from full screen dimensions
   float aspectRatio = (height != 0) ? (float)width / height : (float)width;
-  gluPerspective(45.0f, aspectRatio, 1.0f, 3200.0f);
+  gluPerspective(fov, aspectRatio, 1.0f, 3200.0f);
   // now calculate cosinus of horizontal view angle
   // coshva = 1 / sqrt(l^2 + 1); l = aspectRatio / tan(fovy);
-  // fovy = 45deg = pi/2 (vertical view angle); tan(pi/2) = 1
-  mCosHVA = (float)(1.0 / sqrt(aspectRatio * aspectRatio + 1.0));
+  // fovy = FOV degrees; converted to radians for tan()
+  float tanFOV = tan(fov * 3.14159f / 360.0f); // tan(fov/2)
+  float l = aspectRatio / tanFOV;
+  mCosHVA = (float)(1.0 / sqrt(l * l + 1.0));
   glMatrixMode(GL_MODELVIEW);
   glLoadIdentity();
 }

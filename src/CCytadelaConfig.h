@@ -27,57 +27,73 @@
 
 class CCytadelaConfig {
 private:
-	//settings
-	int32_t  mScreenSize[2];
-	float    mGameSpeed;
-	float    mMouseSpeed;
-	char     mLocalization[FILENAME_MAX];
-	bool     mDifficult;
-	bool     mFullScreen;
-	//other variables
-	//game speed related
-	int32_t  mGameSpeedSetting;
-	int32_t  mNumOfGameSpeedSettings;
-	float   *mGameSpeedSettings;
-	//mouse speed related
-	int32_t  mMouseSpeedSetting;
-	int32_t  mNumOfMouseSpeedSettings;
-	float   *mMouseSpeedSettings;
-	//audio
-	bool     mAudioStatus;
-	//path to sys/ directory
-	char     mConfigFilePath[FILENAME_MAX];
-	//init flag
-	bool     mInitialized;
+  // settings
+  int32_t mScreenSize[2];
+  float mGameSpeed;
+  float mMouseSpeed;
+  float mFOV; // Cytadela 2025: Field of View setting
+  char mLocalization[FILENAME_MAX];
+  bool mDifficult;
+  bool mFullScreen;
+  // other variables
+  // game speed related
+  int32_t mGameSpeedSetting;
+  int32_t mNumOfGameSpeedSettings;
+  float *mGameSpeedSettings;
+  // mouse speed related
+  int32_t mMouseSpeedSetting;
+  int32_t mNumOfMouseSpeedSettings;
+  float *mMouseSpeedSettings;
+  // FOV related (Cytadela 2025)
+  int32_t mFOVSetting;
+  int32_t mNumOfFOVSettings;
+  float *mFOVSettings;
+  // audio
+  bool mAudioStatus;
+  // path to sys/ directory
+  char mConfigFilePath[FILENAME_MAX];
+  // init flag
+  bool mInitialized;
 
-	CCytadelaConfig() : mInitialized(false) {}
-	~CCytadelaConfig();
+  CCytadelaConfig() : mInitialized(false) {}
+  ~CCytadelaConfig();
 
 public:
-	static CCytadelaConfig *instance();
-	void init(char *sysDirPath);
-	
-	//get settings
-	const int32_t  *getScreenSize() { return mScreenSize; }
-	const char *getLocalization() { return mLocalization; }
-	bool isDifficult() { return mDifficult; }
-	float getGameSpeed() { return mGameSpeed; }
-	float getMouseSpeed() { return mMouseSpeed; }
-	bool getAudioStatus() { return mAudioStatus; }
-	bool isFullScreen() { return mFullScreen; }
+  static CCytadelaConfig *instance();
+  void init(char *sysDirPath);
 
-	//set settings
-	void setScreenSize(int32_t width, int32_t height);
-	void setLocalization(char *localization);
-	void setDifficult(bool status) { mDifficult = status; }
-	bool changeAudioStatus() { mAudioStatus = not mAudioStatus; return mAudioStatus; }
-	bool toggleFullScreen() { mFullScreen = not mFullScreen; return mFullScreen; }
+  // get settings
+  const int32_t *getScreenSize() { return mScreenSize; }
+  const char *getLocalization() { return mLocalization; }
+  bool isDifficult() { return mDifficult; }
+  float getGameSpeed() { return mGameSpeed; }
+  float getMouseSpeed() { return mMouseSpeed; }
+  float getFOV() { return mFOV; } // Cytadela 2025
+  bool getAudioStatus() { return mAudioStatus; }
+  bool isFullScreen() { return mFullScreen; }
 
-	//other functions
-	void setNextGameSpeed();
-	void setPrevGameSpeed();
-	void setNextMouseSpeed();
-	void setPrevMouseSpeed();
+  // set settings
+  void setScreenSize(int32_t width, int32_t height);
+  void setLocalization(char *localization);
+  void setDifficult(bool status) { mDifficult = status; }
+  void setFOV(float fov) { mFOV = fov; } // Cytadela 2025
+  bool changeAudioStatus() {
+    mAudioStatus = not mAudioStatus;
+    return mAudioStatus;
+  }
+  bool toggleFullScreen() {
+    mFullScreen = not mFullScreen;
+    return mFullScreen;
+  }
+
+  // other functions
+  void setNextGameSpeed();
+  void setPrevGameSpeed();
+  void setNextMouseSpeed();
+  void setPrevMouseSpeed();
+  void setNextFOV();                                        // Cytadela 2025
+  void setPrevFOV();                                        // Cytadela 2025
+  float calculateDefaultFOV(int32_t width, int32_t height); // Cytadela 2025
 };
 
 #endif // _CCYTADELACONFIG_H_
