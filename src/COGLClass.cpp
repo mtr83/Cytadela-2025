@@ -915,6 +915,9 @@ void COSDClass::draw(float sin, float cos, uint32_t diff) {
 }
 
 void COSDClass::addText(const char *text) {
+  // Safety check: ignore NULL text
+  if (text == nullptr || text[0] == '\0')
+    return;
   uint32_t newChars = (uint32_t)strlen(text);
   uint32_t osdTextLen = strlen(mOSDText);
   // text buffer length is 128 chars (including terminating null char)

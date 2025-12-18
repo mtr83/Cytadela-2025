@@ -112,11 +112,24 @@ void CCytadelaMain::reset(CCytadelaConfig *config) {
 }
 
 void CCytadelaMain::setLevelTexts() {
+  FILE *debugSet1 = fopen("/tmp/cytadela_debug.log", "a");
+  if (debugSet1) {
+    fprintf(debugSet1, "setLevelTexts() started\n");
+    fclose(debugSet1);
+  }
+
   mSaveNames[0] = mLocalization->getText(LOC_SAVE_DUNGEONS_1);
   mSaveNames[1] = mLocalization->getText(LOC_SAVE_DUNGEONS_2);
   mSaveNames[2] = mLocalization->getText(LOC_SAVE_POWER_PLANT_1);
   mSaveNames[3] = mLocalization->getText(LOC_SAVE_POWER_PLANT_2);
   mSaveNames[4] = mLocalization->getText(LOC_SAVE_POWER_PLANT_3);
+
+  FILE *debugSet2 = fopen("/tmp/cytadela_debug.log", "a");
+  if (debugSet2) {
+    fprintf(debugSet2, "setLevelTexts: first 5 save names done\n");
+    fclose(debugSet2);
+  }
+
   mSaveNames[5] = mLocalization->getText(LOC_SAVE_STORES_1);
   mSaveNames[6] = mLocalization->getText(LOC_SAVE_STORES_2);
   mSaveNames[7] = mLocalization->getText(LOC_SAVE_STORES_3);
@@ -134,6 +147,13 @@ void CCytadelaMain::setLevelTexts() {
   mSaveNames[19] = mLocalization->getText(LOC_SAVE_PRISON_3);
   mSaveNames[20] = mLocalization->getText(LOC_SAVE_CENTER_1);
 
+  FILE *debugSet3 = fopen("/tmp/cytadela_debug.log", "a");
+  if (debugSet3) {
+    fprintf(debugSet3,
+            "setLevelTexts: all save names done, starting complex names\n");
+    fclose(debugSet3);
+  }
+
   mCplxNames[SEWERS] = mLocalization->getText(LOC_CPLX_SEWERS);
   mCplxNames[LABORATORY] = mLocalization->getText(LOC_CPLX_LABORATORY);
   mCplxNames[POWER_PLANT] = mLocalization->getText(LOC_CPLX_POWER_PLANT);
@@ -147,6 +167,12 @@ void CCytadelaMain::setLevelTexts() {
   mCplxStatusName[FINISHED] = mLocalization->getText(LOC_CPLX_STATUS_EXPLORED);
   mCplxStatusName[CENTERINACTIVE] =
       mLocalization->getText(LOC_CPLX_STATUS_NO_ACCESS);
+
+  FILE *debugSet4 = fopen("/tmp/cytadela_debug.log", "a");
+  if (debugSet4) {
+    fprintf(debugSet4, "setLevelTexts() completed\n");
+    fclose(debugSet4);
+  }
 }
 
 bool CCytadelaMain::configScreen(CCytadelaConfig *config) {
@@ -558,6 +584,13 @@ bool CCytadelaMain::startupScreen() {
   fprintf(stdout, "Done with the startup screen!\n");
   fprintf(stdout,
           "------------------------------------------------------------\n");
+
+  FILE *debugStartupEnd = fopen("/tmp/cytadela_debug.log", "a");
+  if (debugStartupEnd) {
+    fprintf(debugStartupEnd, "startupScreen() about to return true\n");
+    fclose(debugStartupEnd);
+  }
+
   return true;
 }
 
@@ -1040,13 +1073,29 @@ bool CCytadelaMain::playIntro() {
   mSDL->drawFrame();
 
   bool ok;
+  FILE *debugVideo1 = fopen("/tmp/cytadela_debug.log", "a");
+  if (debugVideo1) {
+    fprintf(debugVideo1, "playIntro: about to call playVideo\n");
+    fclose(debugVideo1);
+  }
+
   if (strcmp(mLocalization->getCurrentLocalization(),
              CYTADELA_DEFAULT_LOCALIZATION) == 0)
     ok = mSDL->playVideo("video/intro_pl.webm", true, true);
   else
     ok = mSDL->playVideo("video/intro_en.webm", true, true);
-  if (not ok)
-    return false;
+
+  FILE *debugVideo2 = fopen("/tmp/cytadela_debug.log", "a");
+  if (debugVideo2) {
+    fprintf(debugVideo2, "playIntro: playVideo returned, ok=%d\n", ok);
+    fclose(debugVideo2);
+  }
+
+  if (not ok) {
+    // Video failed but don't fail the entire intro - just skip video
+    fprintf(stderr,
+            "Warning: Video playback failed, continuing without intro video\n");
+  }
 
   mSDL->blackScreen();
   mSDL->drawFrame();
@@ -1131,9 +1180,42 @@ void CCytadelaMain::runMain() {
     fprintf(stdout, "\nAbnormal program termination!\n");
     return;
   }
+
+  FILE *debugAfterStartup = fopen("/tmp/cytadela_debug.log", "a");
+  if (debugAfterStartup) {
+    fprintf(debugAfterStartup, "After startupScreen() completed\n");
+    fclose(debugAfterStartup);
+  }
+
   mSDL->blackScreen();
+
+  FILE *debugAfterBlack = fopen("/tmp/cytadela_debug.log", "a");
+  if (debugAfterBlack) {
+    fprintf(debugAfterBlack, "After blackScreen()\n");
+    fclose(debugAfterBlack);
+  }
+
   mSDL->drawFrame();
+
+  FILE *debugAfterDraw = fopen("/tmp/cytadela_debug.log", "a");
+  if (debugAfterDraw) {
+    fprintf(debugAfterDraw, "After drawFrame()\n");
+    fclose(debugAfterDraw);
+  }
+  FILE *debugMain = fopen("/tmp/cytadela_debug.log", "a");
+  if (debugMain) {
+    fprintf(debugMain, "About to create CCytadelaMenu menu; at line 1136\n");
+    fclose(debugMain);
+  }
+
   CCytadelaMenu menu;
+
+  FILE *debugMain2 = fopen("/tmp/cytadela_debug.log", "a");
+  if (debugMain2) {
+    fprintf(debugMain2, "CCytadelaMenu menu created successfully\n");
+    fclose(debugMain2);
+  }
+
   CCytadelaGame game;
   COGLClass openGL;
   // menu<->gameplay switching loop
@@ -1180,7 +1262,18 @@ void CCytadelaMain::runMain() {
     }
 
     // init the menu
+    FILE *debugMenu1 = fopen("/tmp/cytadela_debug.log", "a");
+    if (debugMenu1) {
+      fprintf(debugMenu1, "About to create CCytadelaMenu object\n");
+      fclose(debugMenu1);
+    }
+
     if (not menu.initMenu(saveNames)) {
+      FILE *debugMenu2 = fopen("/tmp/cytadela_debug.log", "a");
+      if (debugMenu2) {
+        fprintf(debugMenu2, "initMenu returned false\n");
+        fclose(debugMenu2);
+      }
       menu.freeMenu();
       fprintf(stderr, "Error: Failed to initialize menu - exiting\n");
       // display information about the error that occured

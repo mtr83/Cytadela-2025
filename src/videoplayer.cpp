@@ -112,9 +112,36 @@ bool play(const char *filename, SDL_Surface *screen, bool offOnFinish,
    *  Initialise libVLC
    */
   libvlc = libvlc_new(vlc_argc, vlc_argv);
+  if (libvlc == NULL) {
+    fprintf(stderr, "ERROR: libvlc_new() failed - VLC not available\n");
+    SDL_DestroyMutex(ctx.mutex);
+    SDL_FreeSurface(ctx.surf);
+    SDL_FreeSurface(empty);
+    return false;
+  }
+
   m = libvlc_media_new_path(libvlc, filename);
+  if (m == NULL) {
+    fprintf(stderr, "ERROR: libvlc_media_new_path() failed for: %s\n",
+            filename);
+    libvlc_release(libvlc);
+    SDL_DestroyMutex(ctx.mutex);
+    SDL_FreeSurface(ctx.surf);
+    SDL_FreeSurface(empty);
+    return false;
+  }
+
   mp = libvlc_media_player_new_from_media(m);
   libvlc_media_release(m);
+
+  if (mp == NULL) {
+    fprintf(stderr, "ERROR: libvlc_media_player_new_from_media() failed\n");
+    libvlc_release(libvlc);
+    SDL_DestroyMutex(ctx.mutex);
+    SDL_FreeSurface(ctx.surf);
+    SDL_FreeSurface(empty);
+    return false;
+  }
 
   libvlc_video_set_callbacks(mp, lock, unlock, display, &ctx);
   char format[40];

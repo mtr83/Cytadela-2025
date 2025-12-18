@@ -24,18 +24,23 @@
 
 #include "CInfoText.h"
 
-void CInfoText::init(const char *textsPointer[MAX_TEXTS_IN_CLASS], int32_t textsQuantity)
-{
-	for(int32_t i = 0; i < textsQuantity; ++i)
-		mTexts[i] = textsPointer[i];
-	mTextsQuantity = textsQuantity;
-	mActualText = 0;
+void CInfoText::init(const char *textsPointer[MAX_TEXTS_IN_CLASS],
+                     int32_t textsQuantity) {
+  for (int32_t i = 0; i < textsQuantity; ++i)
+    mTexts[i] = textsPointer[i];
+  mTextsQuantity = textsQuantity;
+  mActualText = 0;
 }
 
-const char *CInfoText::getText()
-{
-	++mActualText;
-	if(mActualText > mTextsQuantity)
-		mActualText = 1;
-	return mTexts[mActualText - 1];
+const char *CInfoText::getText() {
+  // Safety check: if not initialized, return empty string
+  if (mTextsQuantity <= 0)
+    return "";
+  ++mActualText;
+  if (mActualText > mTextsQuantity)
+    mActualText = 1;
+  // Safety check: return empty string if text is NULL
+  if (mTexts[mActualText - 1] == nullptr)
+    return "";
+  return mTexts[mActualText - 1];
 }

@@ -192,6 +192,8 @@ public:
   void setDefaultLocalization();
   bool loadLocalization(char *localization, CInfoText *infoTexts);
   const char *getText(LocalizedTexts textNum) {
+    if (mLocalizedTexts[textNum] == nullptr)
+      return "";
     return mLocalizedTexts[textNum];
   };
   const char *getCurrentLocalization();
