@@ -210,8 +210,8 @@ bool CCytadelaMain::configScreen(CCytadelaConfig *config) {
   uint32_t imgNum, fontImgNum;
   // Cytadela 2025: resolve texture path for HD textures
   char hdPathBuf[256];
-  const char *menuFarPath =
-      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
+  const char *menuFarPath = CCytadelaConfig::instance()->getTexturePath(
+      "tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   // load startup screen
   if (not mSDL->mImgArray.loadImg(menuFarPath, "config.tga", imgNum)) {
     fprintf(stdout, "\nError: Could not load menu image!\nExiting...\n");
@@ -509,8 +509,8 @@ bool CCytadelaMain::startupScreen() {
   uint32_t imgNum;
   // Cytadela 2025: resolve texture path for HD textures
   char hdPathBuf[256];
-  const char *menuFarPath =
-      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
+  const char *menuFarPath = CCytadelaConfig::instance()->getTexturePath(
+      "tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   // load startup screen
   if (not mSDL->mImgArray.loadImg(menuFarPath, "cytadela.tga", imgNum))
     return false;
@@ -605,8 +605,8 @@ bool CCytadelaMain::controllersScreen() {
   uint32_t imgNum;
   // Cytadela 2025: resolve texture path for HD textures
   char hdPathBuf[256];
-  const char *menuFarPath =
-      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
+  const char *menuFarPath = CCytadelaConfig::instance()->getTexturePath(
+      "tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   // load the first screen
   if (not mSDL->mImgArray.loadImg(menuFarPath, "info1.tga", imgNum))
     return false;
@@ -659,8 +659,8 @@ bool CCytadelaMain::endLevel() {
   uint32_t imgNum, font, endCur, saveCur;
   // Cytadela 2025: resolve texture path for HD textures
   char hdPathBuf[256];
-  const char *menuFarPath =
-      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
+  const char *menuFarPath = CCytadelaConfig::instance()->getTexturePath(
+      "tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   // load end-level screen, etc.
   if (not mSDL->mImgArray.loadImg(menuFarPath, "info.tga", imgNum))
     return false;
@@ -859,8 +859,8 @@ bool CCytadelaMain::chooseComplex() {
   uint32_t mapImg, cursorImg, fontImg;
   // Cytadela 2025: resolve texture path for HD textures
   char hdPathBuf[256];
-  const char *menuFarPath =
-      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
+  const char *menuFarPath = CCytadelaConfig::instance()->getTexturePath(
+      "tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   if (not mSDL->mImgArray.loadImg(menuFarPath, "map.tga", mapImg))
     return false;
   if (not mSDL->mImgArray.loadImg(menuFarPath, "mapcur.tga", cursorImg))
@@ -1041,8 +1041,8 @@ bool CCytadelaMain::gameOver() {
   uint32_t bkgndImg, gameImg, overImg;
   // Cytadela 2025: resolve texture path for HD textures
   char hdPathBuf[256];
-  const char *menuFarPath =
-      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
+  const char *menuFarPath = CCytadelaConfig::instance()->getTexturePath(
+      "tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   // load startup screen
   if (not mSDL->mImgArray.loadImg(menuFarPath, "gameover.tga", bkgndImg))
     return false;
@@ -1160,8 +1160,8 @@ bool CCytadelaMain::errorScreen(const char *errText) {
   uint32_t fontImg;
   // Cytadela 2025: resolve texture path for HD textures
   char hdPathBuf[256];
-  const char *menuFarPath =
-      CCytadelaConfig::instance()->getTexturePath("tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
+  const char *menuFarPath = CCytadelaConfig::instance()->getTexturePath(
+      "tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   if (not mSDL->mImgArray.loadImg(menuFarPath, "configfont.tga", fontImg))
     return false;
 
@@ -1358,6 +1358,9 @@ void CCytadelaMain::runMain() {
       mLevel = TRAINING5;
       showControllersHelp = true;
       break;
+    case MENUACT_RETURN_TO_GAME:
+      // Cytadela 2025: Return to active game session
+      goto gameplay;
     default:
       break;
     }

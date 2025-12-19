@@ -84,6 +84,9 @@ public:
   const char *getTexturePath(const char *normalPath, char *buffer,
                              size_t bufferSize) {
     if (!isHDTextures() || !normalPath) {
+      fprintf(stderr,
+              "DEBUG getTexturePath: HD disabled or null, returning: %s\n",
+              normalPath ? normalPath : "NULL");
       return normalPath; // Return original path if HD disabled
     }
     // Check if path starts with "tex/"
@@ -97,9 +100,14 @@ public:
         strncpy(basename, filename, len - 4);
         basename[len - 4] = '\0';
         snprintf(buffer, bufferSize, "tex_hd/%s_hd.far", basename);
+        fprintf(stderr, "DEBUG getTexturePath: HD path resolved: %s -> %s\n",
+                normalPath, buffer);
         return buffer;
       }
     }
+    fprintf(stderr,
+            "DEBUG getTexturePath: Pattern didn't match, returning: %s\n",
+            normalPath);
     return normalPath; // Return original if pattern doesn't match
   }
 

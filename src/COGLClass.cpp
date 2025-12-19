@@ -1308,15 +1308,29 @@ void COSDClass::drawNoise() {
       glBindTexture(GL_TEXTURE_2D, mNoiseTexNum[0]);
     else
       glBindTexture(GL_TEXTURE_2D, mNoiseTexNum[1]);
+
+    // Cytadela 2025: Calculate fullscreen coordinates for ultrawide support
+    float baseHeight = 200.0f;
+    float scaleFactor = (float)mScreenH / baseHeight;
+    float virtualHeight = 200.0f * scaleFactor;
+    float screenAspect =
+        (mScreenH > 0) ? (float)mScreenW / (float)mScreenH : 1.6f;
+    float virtualWidth = virtualHeight * screenAspect;
+    float scaledHudWidth = 320.0f * scaleFactor;
+    float offsetX = (virtualWidth - scaledHudWidth) / 2.0f;
+    // Full screen coverage: from -offsetX to scaledHudWidth + offsetX
+    float leftX = -offsetX / scaleFactor;
+    float rightX = (scaledHudWidth + offsetX) / scaleFactor;
+
     glBegin(GL_TRIANGLE_STRIP);
     glTexCoord2f(0.0f, 0.0f);
-    glVertex2f(0.0f, 40.0f);
+    glVertex2f(leftX, 0.0f);
     glTexCoord2f(0.625f, 0.0f);
-    glVertex2f(320.0f, 40.0f);
+    glVertex2f(rightX, 0.0f);
     glTexCoord2f(0.0f, 0.625f);
-    glVertex2f(0.0f, 200.0f);
+    glVertex2f(leftX, 200.0f);
     glTexCoord2f(0.625f, 0.625f);
-    glVertex2f(320.0f, 200.0f);
+    glVertex2f(rightX, 200.0f);
     glEnd();
   } else
     freeNoise();
@@ -1354,16 +1368,29 @@ void COSDClass::drawBlood() {
   enable2D();
   glDisable(GL_DEPTH_TEST);
 
+  // Cytadela 2025: Calculate fullscreen coordinates for ultrawide support
+  float baseHeight = 200.0f;
+  float scaleFactor = (float)mScreenH / baseHeight;
+  float virtualHeight = 200.0f * scaleFactor;
+  float screenAspect =
+      (mScreenH > 0) ? (float)mScreenW / (float)mScreenH : 1.6f;
+  float virtualWidth = virtualHeight * screenAspect;
+  float scaledHudWidth = 320.0f * scaleFactor;
+  float offsetX = (virtualWidth - scaledHudWidth) / 2.0f;
+  // Full screen coverage: from -offsetX to scaledHudWidth + offsetX
+  float leftX = -offsetX / scaleFactor;
+  float rightX = (scaledHudWidth + offsetX) / scaleFactor;
+
   glBindTexture(GL_TEXTURE_2D, mBloodTexNum);
   glBegin(GL_TRIANGLE_STRIP);
   glTexCoord2f(1.0f, 0.0f);
-  glVertex2f(0.0f, 0.0f);
+  glVertex2f(leftX, 0.0f);
   glTexCoord2f(1.0f, 0.625f);
-  glVertex2f(320.0f, 0.0f);
+  glVertex2f(rightX, 0.0f);
   glTexCoord2f(0.0f, 0.0f);
-  glVertex2f(0.0f, 200.0f);
+  glVertex2f(leftX, 200.0f);
   glTexCoord2f(0.0f, 0.625f);
-  glVertex2f(320.0f, 200.0f);
+  glVertex2f(rightX, 200.0f);
   glEnd();
 
   glEnable(GL_DEPTH_TEST);

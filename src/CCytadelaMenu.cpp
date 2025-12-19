@@ -26,7 +26,7 @@
 
 CCytadelaMenu::CCytadelaMenu()
     : mSDL(CSDLClass::instance()), mConfig(CCytadelaConfig::instance()),
-      mLocalization(Localization::instance()) {
+      mLocalization(Localization::instance()), mGameInProgress(false) {
   FILE *debug = fopen("/tmp/cytadela_debug.log", "a");
   if (debug) {
     fprintf(debug, "CCytadelaMenu constructor started\n");
@@ -319,7 +319,10 @@ bool CCytadelaMenu::initMenu(const char **saveNames) {
 
   // load all menu images
   // menu background
-  const char *mfaFilePath = "tex/Menu.far";
+  // Cytadela 2025: resolve texture path for HD textures
+  char hdPathBuf[256];
+  const char *mfaFilePath = CCytadelaConfig::instance()->getTexturePath(
+      "tex/Menu.far", hdPathBuf, sizeof(hdPathBuf));
   if (not mSDL->mImgArray.loadImg(mfaFilePath, "menu.tga",
                                   mMenuImage[MIMG_MAIN]))
     return false;
@@ -461,6 +464,11 @@ MenuAction CCytadelaMenu::enter() {
       mMenu = MENU_TRAINING;
       mSelItem = 0;
       updateMenuScreen();
+      return MENUACT_CONTINUE;
+    }
+    case 4: { // Cytadela 2025: Resume game (only active when game in progress)
+      if (mGameInProgress)
+        return MENUACT_RETURN_TO_GAME;
       return MENUACT_CONTINUE;
     }
     case 5: { // info
@@ -731,8 +739,14 @@ MenuAction CCytadelaMenu::runMenu() {
       break;
     }
     case SDLK_ESCAPE: {
-      if (mMenu == MENU_MAIN)
-        action = MENUACT_EXIT;
+      // Cytadela 2025: If game is in progress, ESC returns to game instead of
+      // exiting
+      if (mMenu == MENU_MAIN) {
+        if (mGameInProgress)
+          action = MENUACT_RETURN_TO_GAME;
+        else
+          action = MENUACT_EXIT;
+      }
       break;
     }
     default:
@@ -751,6 +765,18 @@ MenuAction CCytadelaMenu::runMenu() {
 }
 
 void CCytadelaMenu::updateMenuScreen() {
+  // Cytadela 2025: Update slot 4 to show Resume option when game is in progress
+  if (mMenu == MENU_MAIN) {
+    if (mGameInProgress) {
+      const char *text = mLocalization->getText(LOC_MENU_RESUME);
+      sprintf(mMenuTexts[MENU_MAIN][4], "%s", text);
+      mMenuTextsXOffs[MENU_MAIN][4] = 120 - (strlen(text) * 8);
+    } else {
+      mMenuTexts[MENU_MAIN][4][0] = 0;
+      mMenuTextsXOffs[MENU_MAIN][4] = 0;
+    }
+  }
+
   if (mMenu != MENU_INFO) {
     mSDL->displayImage(mMenuImage[MIMG_MAIN], 0, 0, 0);
     for (uint32_t i = 0; i < 6; ++i)

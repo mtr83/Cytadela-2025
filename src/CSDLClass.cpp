@@ -364,6 +364,8 @@ void CSDLClass::displayImage(uint32_t imgNum, SDL_Rect *srcRect, int16_t x,
                              int16_t y) {
   if (imgNum >= mImgArray.mImagesCount)
     return;
+  // Cytadela 2025: HD textures are pre-scaled at load time, so just blit
+  // directly
   SDL_Rect destRect = {
       x, y, static_cast<Uint16>(mImgArray.mImageDims[imgNum].width),
       static_cast<Uint16>(mImgArray.mImageDims[imgNum].height)};
@@ -374,6 +376,7 @@ void CSDLClass::displayText(uint32_t imgNum, const char *text, int16_t x,
                             int16_t y) {
   if (imgNum >= mImgArray.mImagesCount)
     return;
+  // Cytadela 2025: HD textures are pre-scaled at load time
   uint16_t width = mImgArray.mImageDims[imgNum].width / 16;
   uint16_t height = mImgArray.mImageDims[imgNum].height / 16;
   SDL_Rect srcRect = {0, 0, width, height};
@@ -388,7 +391,7 @@ void CSDLClass::displayText(uint32_t imgNum, const char *text, int16_t x,
       newLinesCount++;
       continue;
     }
-    // find an apropirate character in the font image
+    // find an appropriate character in the font image
     uint16_t xOffs = c % 16;
     uint16_t yOffs = c / 16;
     srcRect.x = xOffs * width;
@@ -397,10 +400,7 @@ void CSDLClass::displayText(uint32_t imgNum, const char *text, int16_t x,
     // SDL_BlitSurface() saves the final blit rectangle (after clipping)
     // in destRect, so if the Y coord was, for example, negative (text was
     // scrolled above the upper boundary of the screen) it has been changed
-    // to 0 and the next drawn characters (in current line and in next lines
-    // also) would not have been scrolled up
-    // if we wanted to scroll the text horizontally we would do the same
-    // with the X coord, of course
+    // to 0 and the next drawn characters would not have been scrolled up
     destRect.y = y + newLinesCount * (height * 3 / 2);
     // blit the character image to the screen
     SDL_BlitSurface(mImgArray.mImageSurface[imgNum], &srcRect, mScreen,
@@ -612,9 +612,9 @@ bool CImagesArray::loadImg(const char *farFileName, const char *imgFileName,
 #endif
 
   // create the surface (in video memory - SDL_HWSURFACE)
-  tmpSurf[mImagesCount] = SDL_CreateRGBSurface(SDL_HWSURFACE, w, h, bpp, rMask,
+  SDL_Surface *fullSurf = SDL_CreateRGBSurface(SDL_HWSURFACE, w, h, bpp, rMask,
                                                gMask, bMask, aMask);
-  if (tmpSurf[mImagesCount] == 0) {
+  if (fullSurf == 0) {
     delete[] tmpDims;
     delete[] tmpSurf;
     delete[] data;
@@ -625,12 +625,47 @@ bool CImagesArray::loadImg(const char *farFileName, const char *imgFileName,
   // copy pixels
   uint32_t linewidth = w * (bpp / 8); // bytes per line
   // swap vertically while copying
-  uint8_t *dest = (uint8_t *)(tmpSurf[mImagesCount]->pixels);
+  uint8_t *dest = (uint8_t *)(fullSurf->pixels);
   for (uint32_t i = 0; i < h; ++i)
     memcpy(&dest[i * linewidth], &data[size - ((i + 1) * linewidth)],
            linewidth);
   // we don't need the data any more
   delete[] data;
+
+  // Cytadela 2025: HD texture load-time scaling
+  // Detect if texture is 8x larger than expected (HD upscaled) and scale down
+  // For 8x upscaling: 640x480 -> 5120x3840, so detect w>2000 || h>1600
+  bool isHDTexture = (w > 2000 || h > 1600);
+  if (isHDTexture) {
+    uint32_t scaledW = w / 8;
+    uint32_t scaledH = h / 8;
+
+    // Create a scaled-down surface
+    SDL_Surface *scaledSurf = SDL_CreateRGBSurface(
+        SDL_HWSURFACE, scaledW, scaledH, bpp, rMask, gMask, bMask, aMask);
+    if (scaledSurf) {
+      // Scale the HD texture down to original size
+      SDL_Rect srcRect = {0, 0, static_cast<Uint16>(w), static_cast<Uint16>(h)};
+      SDL_Rect dstRect = {0, 0, static_cast<Uint16>(scaledW),
+                          static_cast<Uint16>(scaledH)};
+      SDL_SoftStretch(fullSurf, &srcRect, scaledSurf, &dstRect);
+
+      // Free the full-size surface, use the scaled one
+      SDL_FreeSurface(fullSurf);
+      tmpSurf[mImagesCount] = scaledSurf;
+
+      // Update dimensions to scaled size
+      tmpDims[mImagesCount].width = scaledW;
+      tmpDims[mImagesCount].height = scaledH;
+      tmpDims[mImagesCount].size = scaledW * scaledH * (bpp / 8);
+    } else {
+      // Scaling failed, use full-size surface as fallback
+      tmpSurf[mImagesCount] = fullSurf;
+    }
+  } else {
+    // Normal texture, use as-is
+    tmpSurf[mImagesCount] = fullSurf;
+  }
 
   // delete old arrays and copy pointers to new arrays
   delete[] mImageDims;

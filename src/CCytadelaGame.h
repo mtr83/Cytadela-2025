@@ -25,144 +25,146 @@
 #ifndef _CCYTADELAGAME_H_
 #define _CCYTADELAGAME_H_
 
-#include <stdint.h>
-#include <map>
-#include "GameControl.h"
-#include "CInfoText.h"
-#include "Localization.h"
 #include "CCytadelaConfig.h"
+#include "CInfoText.h"
 #include "CytadelaDefinitions.h"
+#include "GameControl.h"
+#include "Localization.h"
+#include <map>
+#include <stdint.h>
 
-#define USERTEXT_LEN         8
-#define USERTEXT_LENMINUS1   7
+#define USERTEXT_LEN 8
+#define USERTEXT_LENMINUS1 7
 
 typedef enum {
-	ACT_FIRE = 0,
-	ACT_FORWARD,
-	ACT_BACKWARD,
-	ACT_TURN_LEFT,
-	ACT_TURN_RIGHT,
-	ACT_STRAFE_LEFT,
-	ACT_STRAFE_RIGHT,
-	ACT_NUM_ACTIONS
+  ACT_FIRE = 0,
+  ACT_FORWARD,
+  ACT_BACKWARD,
+  ACT_TURN_LEFT,
+  ACT_TURN_RIGHT,
+  ACT_STRAFE_LEFT,
+  ACT_STRAFE_RIGHT,
+  ACT_NUM_ACTIONS
 } Actions;
 
 enum GameStateWeaponsNums {
-	GSWPN_HANDGUN =        0x0001,
-	GSWPN_SHOTGUN =        0x0002,
-	GSWPN_MASHINEGUN =     0x0004,
-	GSWPN_FLAMER =         0x0008,
-	GSWPN_BLASTER =        0x0010,
-	GSWPN_ROCKETLAUNCHER = 0x0020,
+  GSWPN_HANDGUN = 0x0001,
+  GSWPN_SHOTGUN = 0x0002,
+  GSWPN_MASHINEGUN = 0x0004,
+  GSWPN_FLAMER = 0x0008,
+  GSWPN_BLASTER = 0x0010,
+  GSWPN_ROCKETLAUNCHER = 0x0020,
 };
 
 typedef enum {
-	SIT_MEDIPACK = 0,
-	SIT_POTION,
-	SIT_BEER,
-	SIT_BOMB,
+  SIT_MEDIPACK = 0,
+  SIT_POTION,
+  SIT_BEER,
+  SIT_BOMB,
 } SimpleItemType;
 
 typedef std::map<UsableItemType, UsableItem *> UsableItemsMap;
 typedef std::map<SimpleItemType, Item *> SimpleItemsMap;
 
 struct GameState {
-	uint32_t totalTime;
-	uint16_t energy;
-	uint16_t ammo[NumberOfWeaponTypes];
-	uint16_t weapons;
-	uint16_t killed;
-	uint8_t  bomb;
-	bool   difficult;
-	bool   exitGame;
-	bool   visionNoise;
+  uint32_t totalTime;
+  uint16_t energy;
+  uint16_t ammo[NumberOfWeaponTypes];
+  uint16_t weapons;
+  uint16_t killed;
+  uint8_t bomb;
+  bool difficult;
+  bool exitGame;
+  bool visionNoise;
 };
 
 class CCytadelaGame {
 private:
-	//objects
-	CSDLClass *mSDL;
-	COGLClass *mOGL;
-	GameControl *mGameCtrl;
-	Localization *mLocInterface;
-	CCytadelaConfig *mConfig;
+  // objects
+  CSDLClass *mSDL;
+  COGLClass *mOGL;
+  GameControl *mGameCtrl;
+  Localization *mLocInterface;
+  CCytadelaConfig *mConfig;
 
-	//coords
-	float mRotY;
-	float mSin;
-	float mCos;
-	float mX;
-	float mZ;
-	uint8_t mPosition[2];
+  // coords
+  float mRotY;
+  float mSin;
+  float mCos;
+  float mX;
+  float mZ;
+  uint8_t mPosition[2];
 
-	//times
-	uint32_t mDiff;
-	uint32_t mLastTime;
-	uint32_t mTotalTime;
-	uint32_t mPauseStartTime;
+  // times
+  uint32_t mDiff;
+  uint32_t mLastTime;
+  uint32_t mTotalTime;
+  uint32_t mPauseStartTime;
 
-	//booleans
-	bool   mPause;
-	bool   mMap;
-	bool   mFireOnce;
-	bool   mDifficult;
+  // booleans
+  bool mPause;
+  bool mMap;
+  bool mFireOnce;
+  bool mDifficult;
 
-	//text related
-	CInfoText *mTexts;
-	char  mPlayerText[USERTEXT_LEN];
-	const char *mLastErrorDesc;
+  // text related
+  CInfoText *mTexts;
+  char mPlayerText[USERTEXT_LEN];
+  const char *mLastErrorDesc;
 
-	//counters
-	uint16_t mEnergy;
-	uint8_t  mBomb;
+  // counters
+  uint16_t mEnergy;
+  uint8_t mBomb;
 
-	//walk related
-	float mWalkSpeed;
-	float mStandardWalkSpeed;
-	uint32_t mPotion;
+  // walk related
+  float mWalkSpeed;
+  float mStandardWalkSpeed;
+  uint32_t mPotion;
 
-	bool mFinishedLevel;
+  bool mFinishedLevel;
 
-	int32_t mBeer;
+  int32_t mBeer;
 
-	int32_t mLowEnergySoundNumber;
+  int32_t mLowEnergySoundNumber;
 
-	UsableItemsMap  mUsableItems;
-	SimpleItemsMap  mSimpleItems;
-	UsableItem     *mSelectedItem;
+  UsableItemsMap mUsableItems;
+  SimpleItemsMap mSimpleItems;
+  UsableItem *mSelectedItem;
 
-	bool mActionMap[ACT_NUM_ACTIONS];
+  bool mActionMap[ACT_NUM_ACTIONS];
 
-	bool processInput();
-	void processRotationAngle();
-	bool isCode(const char *code);
-	void doActions(Actions action);
-	void handleInput(SDLKey key);
-	void takeWeapon(Weapon *weapon);
-	void takeCard(Card *card);
-	void takeAmmo(Ammo *ammo);
-	void takeItem(int32_t mtlNum);
-	void fire();
+  bool processInput();
+  bool showPauseMenu(); // Cytadela 2025: In-game pause menu with Resume option
+  void processRotationAngle();
+  bool isCode(const char *code);
+  void doActions(Actions action);
+  void handleInput(SDLKey key);
+  void takeWeapon(Weapon *weapon);
+  void takeCard(Card *card);
+  void takeAmmo(Ammo *ammo);
+  void takeItem(int32_t mtlNum);
+  void fire();
 
-	bool decEnergy(uint16_t energy);
-	void drawBloodOnScreen();
+  bool decEnergy(uint16_t energy);
+  void drawBloodOnScreen();
 
-	void initUserInterface();
-	void drawAmmoCounter();
-	void drawEnergyCounter();
-	void drawCardsCounters();
+  void initUserInterface();
+  void drawAmmoCounter();
+  void drawEnergyCounter();
+  void drawCardsCounters();
 
-	void fadeIn();
-	void fadeOut();
+  void fadeIn();
+  void fadeOut();
 
-	bool loadImages();
-	bool loadItemSounds();
-	bool loadGameCtrlSounds();
+  bool loadImages();
+  bool loadItemSounds();
+  bool loadGameCtrlSounds();
+
 public:
-	bool initGame(COGLClass *ogl, GameState *state, CInfoText *texts);
-	void freeGame();
-	const char *getLastErrorDesc();
-	bool runGame(const char *level, GameState *state);
+  bool initGame(COGLClass *ogl, GameState *state, CInfoText *texts);
+  void freeGame();
+  const char *getLastErrorDesc();
+  bool runGame(const char *level, GameState *state);
 };
 
 #endif

@@ -847,14 +847,51 @@ bool CCytadelaGame::decEnergy(uint16_t energy) {
   return true;
 }
 
+// Cytadela 2025: In-game pause menu with Resume option
+bool CCytadelaGame::showPauseMenu() {
+  // Display pause message - don't pause OSD so text scrolls in
+  mOGL->osd.addText(mLocInterface->getText(LOC_GAME_PAUSED));
+
+  // Draw one frame to show the pause text before we stop rendering
+  mOGL->osd.draw(mSin, mCos, 0);
+  mSDL->swapBuffers();
+
+  // Now pause the OSD for the wait loop
+  mOGL->osd.setPause(true);
+  mSDL->clearEventQueue();
+
+  while (true) {
+    SDLKey key = mSDL->readInputMenu();
+    if (key == SDLK_ESCAPE) {
+      // Second ESC = exit to menu
+      mOGL->osd.setPause(false);
+      return false;
+    }
+    if (key == SDLK_RETURN or key == SDLK_SPACE) {
+      // Resume game
+      mOGL->osd.setPause(false);
+      mOGL->osd.addText(mLocInterface->getText(LOC_MENU_RESUME));
+      return true;
+    }
+    // Continue waiting for input
+    mSDL->delay(10);
+  }
+}
+
 bool CCytadelaGame::processInput() {
   InputArray inputArray;
   memset(&inputArray, 0, sizeof(inputArray));
   mSDL->readInputGame(&inputArray);
   // check actions
   for (uint32_t i = 0; i < 5; ++i) {
-    if (inputArray.key[i] == SDLK_ESCAPE and not mMap)
-      return false;
+    // Cytadela 2025: Show pause menu with Resume option when ESC is pressed
+    if (inputArray.key[i] == SDLK_ESCAPE and not mMap) {
+      if (!showPauseMenu())
+        return false; // User chose to exit
+      // User chose to resume - continue game loop
+      mLastTime =
+          mSDL->getTicks(); // Reset timing to avoid big delta after pause
+    }
     if (inputArray.key[i] == SDLK_p and inputArray.status[i] and not mMap) {
       mPause = not mPause;
       mOGL->osd.setPause(mPause);

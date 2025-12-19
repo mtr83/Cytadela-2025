@@ -91,6 +91,9 @@ void Localization::setDefaultLocalization() {
     mLocalizedTexts[LOC_MENU_FULLSCREEN] = "PElNY EKRAN";
   if (not mLocalizationAvailable[LOC_MENU_WINDOWED])
     mLocalizedTexts[LOC_MENU_WINDOWED] = "OKNO";
+  // Cytadela 2025: Resume option for pause menu
+  if (not mLocalizationAvailable[LOC_MENU_RESUME])
+    mLocalizedTexts[LOC_MENU_RESUME] = "WZNOW";
   if (not mLocalizationAvailable[LOC_MENU_SPEED_SETTINGS])
     mLocalizedTexts[LOC_MENU_SPEED_SETTINGS] = "UST. SZYBKOsCI";
 

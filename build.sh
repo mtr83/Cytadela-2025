@@ -11,12 +11,15 @@ SRC_DIR="$PROJECT_DIR/src"
 echo "=== Cytadela 2025 Build Script ==="
 echo ""
 
-# Step 1: Compile changed source files
+# Step 1: Compile all source files
 echo "[1/4] Compiling source files..."
 cd "$SRC_DIR"
-g++ -g -O0 -I/opt/homebrew/include/SDL -D_THREAD_SAFE \
-    -I/Applications/VLC.app/Contents/MacOS/include -I. \
-    -c CCytadelaConfig.cpp COGLClass.cpp CCytadelaMenu.cpp 2>&1 | grep -E "error:" || true
+# Compile all .cpp files including subdirectories (full rebuild)
+find . -name "*.cpp" -not -name "._*" | while read f; do
+    g++ -g -O0 -I/opt/homebrew/include/SDL -D_THREAD_SAFE \
+        -I/Applications/VLC.app/Contents/MacOS/include -I. -I./cmf -I./3Dg \
+        -c "$f" -o "$(basename "${f%.cpp}.o")" 2>&1 | grep -E "error:" || true
+done
 
 # Step 2: Link
 echo "[2/4] Linking..."

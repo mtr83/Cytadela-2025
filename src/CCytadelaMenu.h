@@ -56,6 +56,7 @@ enum MenuAction {
   MENUACT_EXIT,
   MENUACT_CONTINUE,
   MENUACT_START_GAME,
+  MENUACT_RETURN_TO_GAME, // Cytadela 2025: Return to active game session
   MENUACT_LOAD_1,
   MENUACT_LOAD_2,
   MENUACT_LOAD_3,
@@ -109,6 +110,13 @@ public:
   void freeMenu();
 
   MenuAction runMenu();
+
+  // Cytadela 2025: Track if a game is in progress for Resume option
+  void setGameInProgress(bool inProgress) { mGameInProgress = inProgress; }
+  bool isGameInProgress() const { return mGameInProgress; }
+
+private:
+  bool mGameInProgress; // Cytadela 2025: True when a game session is active
 };
 
 #endif
