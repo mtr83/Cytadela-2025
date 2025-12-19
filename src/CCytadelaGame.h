@@ -131,6 +131,9 @@ private:
   SimpleItemsMap mSimpleItems;
   UsableItem *mSelectedItem;
 
+  bool mPausedToMenu; // Cytadela 2025: True when paused to main menu (preserve
+                      // state)
+
   bool mActionMap[ACT_NUM_ACTIONS];
 
   bool processInput();
@@ -165,6 +168,10 @@ public:
   void freeGame();
   const char *getLastErrorDesc();
   bool runGame(const char *level, GameState *state);
+
+  // Cytadela 2025: Game state persistence for pause-to-menu
+  bool isPausedToMenu() const { return mPausedToMenu; }
+  bool resumeGame(GameState *state); // Resume without reinitializing
 };
 
 #endif

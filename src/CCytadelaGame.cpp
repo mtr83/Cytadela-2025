@@ -72,6 +72,7 @@ bool CCytadelaGame::initGame(COGLClass *ogl, GameState *state,
   mBomb = state->bomb;
   mDifficult = state->difficult;
   mPause = false;
+  mPausedToMenu = false; // Cytadela 2025: Not paused to menu initially
   mFireOnce = false;
   mMap = false;
   mTotalTime = 0;
@@ -687,10 +688,190 @@ bool CCytadelaGame::runGame(const char *szLevel, GameState *state) {
   state->difficult = mDifficult;
   state->exitGame = not mFinishedLevel;
   state->visionNoise = mGameCtrl->mVisionNoise;
-  // free everything
-  mGameCtrl->release();
-  mOGL->osd.deleteImages();
-  mSDL->freeSounds();
+
+  // Cytadela 2025: Only free resources if not paused to menu
+  // When paused to menu, we preserve state for resumeGame()
+  if (!mPausedToMenu) {
+    mGameCtrl->release();
+    mOGL->osd.deleteImages();
+    mSDL->freeSounds();
+  }
+  return true;
+}
+
+// Cytadela 2025: Resume game without reinitializing - re-enter game loop with
+// preserved state
+bool CCytadelaGame::resumeGame(GameState *state) {
+  if (!mPausedToMenu || !mGameCtrl) {
+    mLastErrorDesc = "ERROR: No game session to resume!";
+    return false;
+  }
+
+  // Clear the paused-to-menu flag
+  mPausedToMenu = false;
+
+  // Reset timing to avoid big delta after menu
+  mLastTime = mSDL->getTicks();
+
+  // Show resume message and clear input queue
+  mOGL->osd.addText(mLocInterface->getText(LOC_MENU_RESUME));
+  mSDL->clearEventQueue();
+
+  // Beer-related local variables (reset for resume)
+  uint32_t beerFrameTime = 0;
+  float drunkRotY = 0.0f, drunkX = 0.0f, drunkZ = 0.0f;
+  uint32_t curTime, deathTimeDelay = 0;
+  int32_t lowEnergySoundDelay = 1000;
+
+#if defined(DEBUG) || defined(CALC_FPS)
+  double fps = 0.0;
+  double avfps = 0.0;
+  uint32_t cumtime = 0;
+  uint32_t frames = 0;
+#endif
+
+  // Re-enter main game loop (same as in runGame)
+  while (true) {
+    curTime = mSDL->getTicks();
+    mDiff = curTime - mLastTime;
+    if (mDiff == 0)
+      continue;
+    mLastTime = curTime;
+    if (mEnergy < 10) {
+      lowEnergySoundDelay -= mDiff;
+      if (lowEnergySoundDelay <= 0) {
+        mSDL->playSound(mLowEnergySoundNumber, 5);
+        lowEnergySoundDelay = 1000;
+      }
+    }
+#if defined(DEBUG) || defined(CALC_FPS)
+    fps = 1000.0 / (double)mDiff;
+    frames++;
+    cumtime += mDiff;
+    if (cumtime >= 1500) {
+      avfps = 1000.0 * frames / (double)cumtime;
+      cumtime = frames = 0;
+      printf("%f, av=%f\n", fps, avfps);
+    }
+#endif
+    if (mDiff > 100)
+      mDiff = 100;
+    if (not processInput())
+      break;
+    if (mPause) {
+      int32_t pauseTime = curTime - mPauseStartTime;
+      if (pauseTime > 10000) {
+        mOGL->osd.addText(mLocInterface->getText(LOC_GAME_PAUSED));
+        mPauseStartTime = curTime;
+      }
+      mOGL->renderFrame();
+      mOGL->osd.draw(mSin, mCos, mDiff);
+      mSDL->swapBuffers();
+      continue;
+    }
+    if (mMap) {
+      mOGL->osd.drawMap(mPosition[0], mPosition[1]);
+      mOGL->osd.draw(mSin, mCos, mDiff);
+      mSDL->swapBuffers();
+      continue;
+    }
+    mTotalTime += mDiff;
+    if (not mPotion)
+      mWalkSpeed = mStandardWalkSpeed * (1.0f - mGameCtrl->mExhaust / 2.27f);
+    else {
+      if (mDiff > mPotion)
+        mPotion = 0;
+      else
+        mPotion -= mDiff;
+    }
+    if (mBeer > 0) {
+      mBeer -= mDiff;
+      beerFrameTime += mDiff;
+      if (beerFrameTime > 50) {
+        drunkRotY = (float)((rand() % 3) - 1) / 1000.0f;
+        drunkX = ((rand() % 3) - 1) / 20.0f;
+        drunkZ = ((rand() % 3) - 1) / 20.0f;
+        beerFrameTime = 0;
+      }
+      mRotY += drunkRotY * mDiff;
+      processRotationAngle();
+      mX += drunkX * mDiff;
+      mZ += drunkZ * mDiff;
+    }
+    if (mX > 6400.0f)
+      mX -= 6400.0f;
+    if (mX < 0.0f)
+      mX += 6400.0f;
+    if (mZ < -6400.0f)
+      mZ += 6400.0f;
+    if (mZ > 0.0f)
+      mZ -= 6400.0f;
+    UpdateData upddata = {&mX,   &mZ, mSin, -mCos, mRotY,
+                          mDiff, 0,   0,    0,     mPosition};
+    if (not mGameCtrl->update(&upddata)) {
+      mOGL->setCamMatrix(mX, mZ, mSin, mCos);
+      mOGL->renderFrame();
+      fadeOut();
+      mFinishedLevel = true;
+      break;
+    }
+    mLastTime += upddata.teleportationTime;
+    if (upddata.takenItem)
+      takeItem(upddata.takenItem);
+    if (not decEnergy(upddata.lostEnergy)) {
+      if (deathTimeDelay > 500) {
+        mOGL->osd.addText(mLocInterface->getText(LOC_GAME_YOU_ARE_DEAD));
+        drawBloodOnScreen();
+        break;
+      }
+      deathTimeDelay += mDiff;
+    }
+    mOGL->setCamMatrix(mX, mZ, mSin, mCos);
+    mOGL->renderFrame();
+    mOGL->osd.draw(mSin, mCos, mDiff);
+    mSDL->swapBuffers();
+  }
+
+  // Copy game state (same as runGame)
+  state->totalTime = mTotalTime;
+  state->energy = mEnergy > 500 ? 500 : mEnergy;
+  state->ammo[HANDGUN] =
+      ((Weapon *)mUsableItems[UIT_HANDGUN])->getAmmo()->getAmount();
+  state->ammo[SHOTGUN] =
+      ((Weapon *)mUsableItems[UIT_SHOTGUN])->getAmmo()->getAmount();
+  state->ammo[MASHINEGUN] =
+      ((Weapon *)mUsableItems[UIT_MASHINEGUN])->getAmmo()->getAmount();
+  state->ammo[FLAMER] =
+      ((Weapon *)mUsableItems[UIT_FLAMER])->getAmmo()->getAmount();
+  state->ammo[BLASTER] =
+      ((Weapon *)mUsableItems[UIT_BLASTER])->getAmmo()->getAmount();
+  state->ammo[ROCKETLAUNCHER] =
+      ((Weapon *)mUsableItems[UIT_ROCKETLAUNCHER])->getAmmo()->getAmount();
+  state->weapons = 0;
+  if (mUsableItems[UIT_HANDGUN]->getStatus() == WPNS_ACTIVE)
+    state->weapons |= GSWPN_HANDGUN;
+  if (mUsableItems[UIT_SHOTGUN]->getStatus() == WPNS_ACTIVE)
+    state->weapons |= GSWPN_SHOTGUN;
+  if (mUsableItems[UIT_MASHINEGUN]->getStatus() == WPNS_ACTIVE)
+    state->weapons |= GSWPN_MASHINEGUN;
+  if (mUsableItems[UIT_FLAMER]->getStatus() == WPNS_ACTIVE)
+    state->weapons |= GSWPN_FLAMER;
+  if (mUsableItems[UIT_BLASTER]->getStatus() == WPNS_ACTIVE)
+    state->weapons |= GSWPN_BLASTER;
+  if (mUsableItems[UIT_ROCKETLAUNCHER]->getStatus() == WPNS_ACTIVE)
+    state->weapons |= GSWPN_ROCKETLAUNCHER;
+  state->killed = mGameCtrl->getNumberOfKilledEnemies();
+  state->bomb = mBomb;
+  state->difficult = mDifficult;
+  state->exitGame = not mFinishedLevel;
+  state->visionNoise = mGameCtrl->mVisionNoise;
+
+  // Only free resources if not paused to menu again
+  if (!mPausedToMenu) {
+    mGameCtrl->release();
+    mOGL->osd.deleteImages();
+    mSDL->freeSounds();
+  }
   return true;
 }
 
@@ -863,8 +1044,9 @@ bool CCytadelaGame::showPauseMenu() {
   while (true) {
     SDLKey key = mSDL->readInputMenu();
     if (key == SDLK_ESCAPE) {
-      // Second ESC = exit to menu
+      // Second ESC = exit to menu, preserving game state
       mOGL->osd.setPause(false);
+      mPausedToMenu = true; // Mark that we're paused to menu (preserve state)
       return false;
     }
     if (key == SDLK_RETURN or key == SDLK_SPACE) {

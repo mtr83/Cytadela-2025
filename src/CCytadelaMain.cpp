@@ -1358,9 +1358,39 @@ void CCytadelaMain::runMain() {
       mLevel = TRAINING5;
       showControllersHelp = true;
       break;
-    case MENUACT_RETURN_TO_GAME:
-      // Cytadela 2025: Return to active game session
-      goto gameplay;
+    case MENUACT_RETURN_TO_GAME: {
+      // Cytadela 2025: Return to active game session using resumeGame
+      // OpenGL was kept alive, just re-enter game loop
+      const int32_t *screenSize = config->getScreenSize();
+      if (not mSDL->switchVideoMode(screenSize[0], screenSize[1],
+                                    CSDLClass::Mode3D)) {
+        errorScreen("ERROR WHILE SETTING VIDEO MODE!");
+        continue;
+      }
+      if (not game.resumeGame(&mState)) {
+        game.freeGame();
+        openGL.freeOGL();
+        mSDL->switchVideoMode(CSDL_DEFAULT_SCREEN_W, CSDL_DEFAULT_SCREEN_H,
+                              CSDLClass::Mode2D);
+        errorScreen(game.getLastErrorDesc());
+        continue;
+      }
+      // After resumeGame, check if paused again or game ended
+      if (game.isPausedToMenu()) {
+        // Game went back to menu again, keep resources alive
+        menu.setGameInProgress(true);
+        mSDL->switchVideoMode(CSDL_DEFAULT_SCREEN_W, CSDL_DEFAULT_SCREEN_H,
+                              CSDLClass::Mode2D);
+        continue;
+      }
+      // Game ended normally - free resources
+      game.freeGame();
+      openGL.freeOGL();
+      mSDL->switchVideoMode(CSDL_DEFAULT_SCREEN_W, CSDL_DEFAULT_SCREEN_H,
+                            CSDLClass::Mode2D);
+      menu.setGameInProgress(false);
+      continue; // Return to main menu loop after game ended
+    }
     default:
       break;
     }
@@ -1407,8 +1437,19 @@ void CCytadelaMain::runMain() {
         break;
       continue;
     }
+    // Cytadela 2025: Check if game was paused to menu (preserve state)
+    if (game.isPausedToMenu()) {
+      // Game paused to menu - keep resources alive, set flag
+      menu.setGameInProgress(true);
+      if (not mSDL->switchVideoMode(CSDL_DEFAULT_SCREEN_W,
+                                    CSDL_DEFAULT_SCREEN_H, CSDLClass::Mode2D))
+        break;
+      continue; // Continue to menu
+    }
+    // Game ended normally - free everything
     game.freeGame();
     openGL.freeOGL();
+    menu.setGameInProgress(false);
     if (not mSDL->switchVideoMode(CSDL_DEFAULT_SCREEN_W, CSDL_DEFAULT_SCREEN_H,
                                   CSDLClass::Mode2D))
       break;
