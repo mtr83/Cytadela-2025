@@ -21,12 +21,21 @@
 */
 
 #include "CCytadelaMenu.h"
+#include "COGLClass.h"
+#include "farread.h"
 #include <cassert>
 #include <memory.h>
 
 CCytadelaMenu::CCytadelaMenu()
     : mSDL(CSDLClass::instance()), mConfig(CCytadelaConfig::instance()),
-      mLocalization(Localization::instance()), mGameInProgress(false) {
+      mLocalization(Localization::instance()), mGameInProgress(false),
+      mOGL(nullptr), mUseOpenGL(false) {
+  // Initialize OpenGL texture arrays
+  for (int i = 0; i < MIMG_IMAGES_COUNT; ++i) {
+    mGLTextures[i] = 0;
+    mGLTexWidth[i] = 0;
+    mGLTexHeight[i] = 0;
+  }
   FILE *debug = fopen("/tmp/cytadela_debug.log", "a");
   if (debug) {
     fprintf(debug, "CCytadelaMenu constructor started\n");
@@ -310,7 +319,10 @@ CCytadelaMenu::CCytadelaMenu()
   mOtherLangInfoText = otherLang;
 }
 
-bool CCytadelaMenu::initMenu(const char **saveNames) {
+bool CCytadelaMenu::initMenu(const char **saveNames, COGLClass *ogl) {
+  // Cytadela 2025: Store OpenGL pointer for pause menu rendering
+  mOGL = ogl;
+  mUseOpenGL = (ogl != nullptr);
   FILE *debug = fopen("/tmp/cytadela_debug.log", "a");
   if (debug) {
     fprintf(debug, "initMenu() called\n");
@@ -460,7 +472,14 @@ MenuAction CCytadelaMenu::enter() {
       updateMenuScreen();
       return MENUACT_CONTINUE;
     }
-    case 3: { // training
+    case 3: { // training (or "End Game" when in progress)
+      // Cytadela 2025: If game in progress, "ZAKONCz" ends game and returns to
+      // menu
+      if (mGameInProgress) {
+        mGameInProgress = false;
+        setOpenGLMode(nullptr); // Exit OpenGL menu mode
+        return MENUACT_EXIT;
+      }
       mMenu = MENU_TRAINING;
       mSelItem = 0;
       updateMenuScreen();
@@ -765,27 +784,53 @@ MenuAction CCytadelaMenu::runMenu() {
 }
 
 void CCytadelaMenu::updateMenuScreen() {
-  // Cytadela 2025: Update slot 4 to show Resume option when game is in progress
+  // Cytadela 2025: Update slots for game-in-progress state
   if (mMenu == MENU_MAIN) {
     if (mGameInProgress) {
-      const char *text = mLocalization->getText(LOC_MENU_RESUME);
-      sprintf(mMenuTexts[MENU_MAIN][4], "%s", text);
-      mMenuTextsXOffs[MENU_MAIN][4] = 120 - (strlen(text) * 8);
+      // Slot 3: Show "ZAKONCz" (end current game) instead of "Training"
+      const char *endText = mLocalization->getText(LOC_MENU_END_GAME);
+      sprintf(mMenuTexts[MENU_MAIN][3], "%s", endText);
+      mMenuTextsXOffs[MENU_MAIN][3] = 120 - (strlen(endText) * 8);
+      // Slot 4: Show Resume option
+      const char *resumeText = mLocalization->getText(LOC_MENU_RESUME);
+      sprintf(mMenuTexts[MENU_MAIN][4], "%s", resumeText);
+      mMenuTextsXOffs[MENU_MAIN][4] = 120 - (strlen(resumeText) * 8);
     } else {
+      // Slot 3: Show Training
+      const char *trainText = mLocalization->getText(LOC_MENU_TRAINING);
+      sprintf(mMenuTexts[MENU_MAIN][3], "%s", trainText);
+      mMenuTextsXOffs[MENU_MAIN][3] = 120 - (strlen(trainText) * 8);
+      // Slot 4: Hide Resume
       mMenuTexts[MENU_MAIN][4][0] = 0;
       mMenuTextsXOffs[MENU_MAIN][4] = 0;
     }
   }
 
   if (mMenu != MENU_INFO) {
-    mSDL->displayImage(mMenuImage[MIMG_MAIN], 0, 0, 0);
-    for (uint32_t i = 0; i < 6; ++i)
-      mSDL->displayText(mMenuImage[MIMG_FONT], mMenuTexts[mMenu][i],
-                        210 + mMenuTextsXOffs[mMenu][i], 164 + i * 30);
+    // Cytadela 2025: Use OpenGL or SDL rendering based on mode
+    if (mUseOpenGL && mOGL) {
+      // OpenGL rendering path
+      mOGL->beginMenu2D(640, 480);
+      drawImageGL(MIMG_MAIN, 0, 0);
+      for (uint32_t i = 0; i < 6; ++i) {
+        drawTextGL(MIMG_FONT, mMenuTexts[mMenu][i],
+                   210 + mMenuTextsXOffs[mMenu][i], 164 + i * 30);
+      }
+      // Don't call endMenu2D yet - animateCursor will do that after drawing
+      // cursor
+    } else {
+      // SDL rendering path (original)
+      mSDL->displayImage(mMenuImage[MIMG_MAIN], 0, 0, 0);
+      for (uint32_t i = 0; i < 6; ++i)
+        mSDL->displayText(mMenuImage[MIMG_FONT], mMenuTexts[mMenu][i],
+                          210 + mMenuTextsXOffs[mMenu][i], 164 + i * 30);
+    }
   }
   // if entered into new menu, delay next mouse and joy input
   mSDL->delayInput();
-  mSDL->drawFrame();
+  if (!mUseOpenGL) {
+    mSDL->drawFrame();
+  }
 }
 
 void CCytadelaMenu::animateCursor() {
@@ -799,10 +844,21 @@ void CCytadelaMenu::animateCursor() {
   mCursorFrame += miliseconds / 70;
   while (mCursorFrame >= 18)
     mCursorFrame -= 18;
-  SDL_Rect srcRect = {0, static_cast<Sint16>(mCursorFrame * 16), 288, 16};
-  mSDL->displayImage(mMenuImage[MIMG_CURSOR], &srcRect, 184,
-                     168 + (mSelItem) * 30);
-  mSDL->drawFrame();
+
+  // Cytadela 2025: Use OpenGL or SDL rendering based on mode
+  if (mUseOpenGL && mOGL) {
+    // OpenGL rendering path - draw cursor and finish the frame
+    drawImageRectGL(MIMG_CURSOR, 0, mCursorFrame * 16, 288, 16, 184,
+                    168 + (mSelItem) * 30);
+    mOGL->endMenu2D();
+    mOGL->swapBuffers();
+  } else {
+    // SDL rendering path (original)
+    SDL_Rect srcRect = {0, static_cast<Sint16>(mCursorFrame * 16), 288, 16};
+    mSDL->displayImage(mMenuImage[MIMG_CURSOR], &srcRect, 184,
+                       168 + (mSelItem) * 30);
+    mSDL->drawFrame();
+  }
 }
 
 void CCytadelaMenu::initInfo() {
@@ -852,4 +908,169 @@ void CCytadelaMenu::displayInfo() {
   mSDL->displayText(mMenuImage[MIMG_INFOFONT], mInfoText, 0,
                     480 - infoTextPosition);
   mSDL->drawFrame();
+}
+
+// ============================================================================
+// Cytadela 2025: OpenGL Menu Rendering Methods
+// These allow the menu to render using OpenGL when the game is paused,
+// preserving the 3D context and all level textures.
+// ============================================================================
+
+void CCytadelaMenu::setOpenGLMode(COGLClass *ogl) {
+  if (ogl && !mUseOpenGL) {
+    // Switching to OpenGL mode
+    mOGL = ogl;
+    mUseOpenGL = true;
+    loadMenuTexturesGL();
+  } else if (!ogl && mUseOpenGL) {
+    // Switching back to SDL mode
+    freeMenuTexturesGL();
+    mOGL = nullptr;
+    mUseOpenGL = false;
+  }
+}
+
+bool CCytadelaMenu::loadMenuTexturesGL() {
+  if (!mOGL) {
+    fprintf(stderr, "loadMenuTexturesGL: mOGL is null!\n");
+    return false;
+  }
+
+  fprintf(stderr,
+          "loadMenuTexturesGL: Loading menu textures for OpenGL mode\n");
+
+  // Load each menu image as an OpenGL texture
+  const char *imageNames[] = {"menu.tga", "info.tga", "menucur.tga",
+                              "menufont.tga", "infofont.tga"};
+  const char *farPaths[] = {"tex/Menu.far", "tex/Menu.far", "tex/Menu.far",
+                            nullptr, "tex/Menu.far"};
+
+  char hdPathBuf[256];
+  for (int i = 0; i < MIMG_IMAGES_COUNT; ++i) {
+    const char *farPath;
+    char fontPath[FILENAME_MAX];
+
+    if (i == MIMG_FONT) {
+      // Font uses localization-specific path
+      sprintf(fontPath, "tex/fonts/%s.far",
+              mLocalization->getCurrentLocalization());
+      farPath = CCytadelaConfig::instance()->getTexturePath(fontPath, hdPathBuf,
+                                                            sizeof(hdPathBuf));
+      fprintf(stderr, "  Loading font from: %s\n", farPath);
+      ImgDims dims;
+      uint8_t *pixels = farReadImgData(farPath, "menufont.tga", dims);
+      if (pixels) {
+        mGLTextures[i] = mOGL->loadMenuTexture(pixels, dims.width, dims.height,
+                                               dims.bitsPerPixel);
+        mGLTexWidth[i] = dims.width;
+        mGLTexHeight[i] = dims.height;
+        fprintf(stderr, "    Loaded: %dx%d, texID=%u\n", dims.width,
+                dims.height, mGLTextures[i]);
+        free(pixels);
+      } else {
+        fprintf(stderr, "    FAILED to load font texture!\n");
+      }
+    } else {
+      farPath = CCytadelaConfig::instance()->getTexturePath(
+          farPaths[i], hdPathBuf, sizeof(hdPathBuf));
+      fprintf(stderr, "  Loading %s from: %s\n", imageNames[i], farPath);
+      ImgDims dims;
+      uint8_t *pixels = farReadImgData(farPath, imageNames[i], dims);
+      if (pixels) {
+        mGLTextures[i] = mOGL->loadMenuTexture(pixels, dims.width, dims.height,
+                                               dims.bitsPerPixel);
+        mGLTexWidth[i] = dims.width;
+        mGLTexHeight[i] = dims.height;
+        fprintf(stderr, "    Loaded: %dx%d, texID=%u\n", dims.width,
+                dims.height, mGLTextures[i]);
+        free(pixels);
+      } else {
+        fprintf(stderr, "    FAILED to load %s!\n", imageNames[i]);
+      }
+    }
+  }
+  fprintf(stderr, "loadMenuTexturesGL: Done loading textures\n");
+  return true;
+}
+
+void CCytadelaMenu::freeMenuTexturesGL() {
+  if (!mOGL)
+    return;
+
+  for (int i = 0; i < MIMG_IMAGES_COUNT; ++i) {
+    if (mGLTextures[i] != 0) {
+      mOGL->freeMenuTexture(mGLTextures[i]);
+      mGLTextures[i] = 0;
+    }
+  }
+}
+
+void CCytadelaMenu::drawImageGL(uint32_t imgIdx, int16_t x, int16_t y) {
+  if (!mOGL || imgIdx >= MIMG_IMAGES_COUNT || mGLTextures[imgIdx] == 0)
+    return;
+
+  float w = static_cast<float>(mGLTexWidth[imgIdx]);
+  float h = static_cast<float>(mGLTexHeight[imgIdx]);
+
+  mOGL->drawMenuQuad(mGLTextures[imgIdx], static_cast<float>(x),
+                     static_cast<float>(y), w, h);
+}
+
+void CCytadelaMenu::drawImageRectGL(uint32_t imgIdx, int16_t srcX, int16_t srcY,
+                                    int16_t srcW, int16_t srcH, int16_t x,
+                                    int16_t y) {
+  if (!mOGL || imgIdx >= MIMG_IMAGES_COUNT || mGLTextures[imgIdx] == 0)
+    return;
+
+  float texW = static_cast<float>(mGLTexWidth[imgIdx]);
+  float texH = static_cast<float>(mGLTexHeight[imgIdx]);
+
+  // Convert pixel coords to texture coords (0-1 range)
+  float u0 = static_cast<float>(srcX) / texW;
+  float v0 = static_cast<float>(srcY) / texH;
+  float u1 = static_cast<float>(srcW) / texW;
+  float v1 = static_cast<float>(srcH) / texH;
+
+  mOGL->drawMenuQuad(mGLTextures[imgIdx], static_cast<float>(x),
+                     static_cast<float>(y), static_cast<float>(srcW),
+                     static_cast<float>(srcH), u0, v0, u1, v1);
+}
+
+void CCytadelaMenu::drawTextGL(uint32_t fontIdx, const char *text, int16_t x,
+                               int16_t y) {
+  if (!mOGL || fontIdx >= MIMG_IMAGES_COUNT || mGLTextures[fontIdx] == 0)
+    return;
+
+  float texW = static_cast<float>(mGLTexWidth[fontIdx]);
+  float texH = static_cast<float>(mGLTexHeight[fontIdx]);
+  float charW = texW / 16.0f;
+  float charH = texH / 16.0f;
+
+  float curX = static_cast<float>(x);
+  float curY = static_cast<float>(y);
+  int32_t newLinesCount = 0;
+
+  for (const char *c = text; *c; ++c) {
+    uint8_t ch = static_cast<uint8_t>(*c);
+
+    if (ch == '\n') {
+      curX = static_cast<float>(x);
+      newLinesCount++;
+      curY = static_cast<float>(y) + newLinesCount * (charH * 1.5f);
+      continue;
+    }
+
+    // Calculate character position in font texture (16x16 grid)
+    int32_t cx = ch % 16;
+    int32_t cy = ch / 16;
+
+    float u0 = static_cast<float>(cx) / 16.0f;
+    float v0 = static_cast<float>(cy) / 16.0f;
+    float u1 = 1.0f / 16.0f;
+    float v1 = 1.0f / 16.0f;
+
+    mOGL->drawMenuQuad(mGLTextures[fontIdx], curX, curY, charW, charH, u0, v0,
+                       u1, v1);
+    curX += charW;
+  }
 }

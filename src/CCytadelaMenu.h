@@ -27,6 +27,9 @@
 #include "CSDLClass.h"
 #include "Localization.h"
 
+// Forward declaration
+class COGLClass;
+
 // menu numbers
 typedef enum {
   MENU_MAIN = 0,
@@ -90,6 +93,13 @@ private:
   float mInfoTextPosition;
   bool mScrollInfoText;
 
+  // Cytadela 2025: OpenGL rendering support for pause menu
+  COGLClass *mOGL; // OpenGL class when rendering in 3D mode
+  uint32_t mGLTextures[MIMG_IMAGES_COUNT]; // OpenGL texture IDs for menu images
+  uint32_t mGLTexWidth[MIMG_IMAGES_COUNT]; // Texture widths
+  uint32_t mGLTexHeight[MIMG_IMAGES_COUNT]; // Texture heights
+  bool mUseOpenGL;                          // True when rendering via OpenGL
+
   void cursorUp();
   void cursorDown();
   MenuAction enter();
@@ -104,9 +114,17 @@ private:
   void changeMouseSpeed();
   void changeAudioStatus();
 
+  // Cytadela 2025: OpenGL texture helpers
+  bool loadMenuTexturesGL();
+  void freeMenuTexturesGL();
+  void drawImageGL(uint32_t imgIdx, int16_t x, int16_t y);
+  void drawImageRectGL(uint32_t imgIdx, int16_t srcX, int16_t srcY,
+                       int16_t srcW, int16_t srcH, int16_t x, int16_t y);
+  void drawTextGL(uint32_t fontIdx, const char *text, int16_t x, int16_t y);
+
 public:
   CCytadelaMenu();
-  bool initMenu(const char **saveNames);
+  bool initMenu(const char **saveNames, COGLClass *ogl = nullptr);
   void freeMenu();
 
   MenuAction runMenu();
@@ -114,6 +132,9 @@ public:
   // Cytadela 2025: Track if a game is in progress for Resume option
   void setGameInProgress(bool inProgress) { mGameInProgress = inProgress; }
   bool isGameInProgress() const { return mGameInProgress; }
+
+  // Cytadela 2025: Enable/disable OpenGL rendering mode
+  void setOpenGLMode(COGLClass *ogl);
 
 private:
   bool mGameInProgress; // Cytadela 2025: True when a game session is active

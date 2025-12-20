@@ -1401,3 +1401,108 @@ void COSDClass::freeBlood() {
   glDeleteTextures(1, &mBloodTexNum);
   mBloodTexNum = 0;
 }
+
+// ============================================================================
+// Cytadela 2025: 2D Menu Rendering in OpenGL Mode
+// These methods allow the menu to be rendered using OpenGL while preserving
+// the 3D context and all loaded textures.
+// ============================================================================
+
+void COGLClass::beginMenu2D(GLsizei width, GLsizei height) {
+  // Clear the screen
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+  // Disable depth testing for 2D rendering
+  glDisable(GL_DEPTH_TEST);
+
+  // Set viewport to full screen
+  glViewport(0, 0, width, height);
+
+  // Set up orthographic projection for 2D (640x480 virtual coordinates)
+  glMatrixMode(GL_PROJECTION);
+  glPushMatrix();
+  glLoadIdentity();
+  glOrtho(0.0, 640.0, 480.0, 0.0, -1.0, 1.0); // Top-left origin for SDL compat
+
+  glMatrixMode(GL_MODELVIEW);
+  glPushMatrix();
+  glLoadIdentity();
+
+  // Enable texturing
+  glActiveTexture(GL_TEXTURE0);
+  glEnable(GL_TEXTURE_2D);
+
+  // Set color to white for proper texture display (no color modulation)
+  glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+  // Disable fog for menu
+  glDisable(GL_FOG);
+
+  // Disable lighting for menu
+  glDisable(GL_LIGHTING);
+}
+
+void COGLClass::endMenu2D() {
+  // Restore fog
+  glEnable(GL_FOG);
+
+  // Restore matrices
+  glMatrixMode(GL_PROJECTION);
+  glPopMatrix();
+  glMatrixMode(GL_MODELVIEW);
+  glPopMatrix();
+
+  // Re-enable depth testing
+  glEnable(GL_DEPTH_TEST);
+}
+
+void COGLClass::drawMenuQuad(GLuint texture, float x, float y, float w, float h,
+                             float srcX, float srcY, float srcW, float srcH) {
+  glBindTexture(GL_TEXTURE_2D, texture);
+
+  glBegin(GL_QUADS);
+  // Top-left
+  glTexCoord2f(srcX, srcY);
+  glVertex2f(x, y);
+  // Top-right
+  glTexCoord2f(srcX + srcW, srcY);
+  glVertex2f(x + w, y);
+  // Bottom-right
+  glTexCoord2f(srcX + srcW, srcY + srcH);
+  glVertex2f(x + w, y + h);
+  // Bottom-left
+  glTexCoord2f(srcX, srcY + srcH);
+  glVertex2f(x, y + h);
+  glEnd();
+}
+
+GLuint COGLClass::loadMenuTexture(uint8_t *pixels, uint32_t width,
+                                  uint32_t height, uint32_t bpp) {
+  GLuint texId;
+  glGenTextures(1, &texId);
+  glBindTexture(GL_TEXTURE_2D, texId);
+
+  // Set texture parameters
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+  glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+  // Determine format based on bits per pixel
+  // TGA files use BGR/BGRA format
+  GLenum format = (bpp == 32) ? GL_BGRA : GL_BGR;
+  GLenum internalFormat = (bpp == 32) ? GL_RGBA8 : GL_RGB8;
+
+  glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, format,
+               GL_UNSIGNED_BYTE, pixels);
+
+  return texId;
+}
+
+void COGLClass::freeMenuTexture(GLuint texture) {
+  if (texture != 0) {
+    glDeleteTextures(1, &texture);
+  }
+}
+
+void COGLClass::swapBuffers() { SDL_GL_SwapBuffers(); }

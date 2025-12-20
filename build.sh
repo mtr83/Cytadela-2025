@@ -48,6 +48,10 @@ else
     echo "  Generate them with: python3 tools/upscale_textures.py --archives Gfx.far Menu.far --scale 4 --local"
 fi
 
+# Step 5: Bundle dependencies
+echo "[5/5] Bundling dependencies..."
+"$PROJECT_DIR/bundle_dependencies.sh" "$APP_BUNDLE"
+
 # Clean up macOS resource forks
 find "$APP_BUNDLE" -name "._*" -delete 2>/dev/null || true
 

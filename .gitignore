@@ -1,0 +1,29 @@
+# Build artifacts
+*.o
+*.a
+src/cytadela
+src/cytadela.bin
+
+# macOS resource forks
+._*
+.DS_Store
+
+# HD textures (too large for git, bundled during build from local data/tex_hd/)
+data/tex_hd/
+tex_hd/
+
+# App bundles (built locally)
+Cytadela2025.app/
+
+# IDE files
+.vscode/
+.idea/
+
+# Build logs
+config.log
+config.status
+
+# Temporary files
+*.tmp
+*.bak
+/tmp/

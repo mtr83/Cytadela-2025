@@ -166,6 +166,17 @@ public:
   void projectionMatrix(GLsizei width, GLsizei height);
   void setCamMatrix(float x, float z, float sin, float cos);
   void renderFrame();
+
+  // Cytadela 2025: 2D menu rendering in OpenGL mode
+  void beginMenu2D(GLsizei width, GLsizei height);
+  void endMenu2D();
+  void drawMenuQuad(GLuint texture, float x, float y, float w, float h,
+                    float srcX = 0.0f, float srcY = 0.0f, float srcW = 1.0f,
+                    float srcH = 1.0f);
+  GLuint loadMenuTexture(uint8_t *pixels, uint32_t width, uint32_t height,
+                         uint32_t bpp);
+  void freeMenuTexture(GLuint texture);
+  void swapBuffers();
 };
 
 bool checkGLExtension(const char *extname, const GLubyte *extlist);

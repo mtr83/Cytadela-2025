@@ -72,7 +72,8 @@ bool CCytadelaGame::initGame(COGLClass *ogl, GameState *state,
   mBomb = state->bomb;
   mDifficult = state->difficult;
   mPause = false;
-  mPausedToMenu = false; // Cytadela 2025: Not paused to menu initially
+  mPausedToMenu = false;      // Cytadela 2025: Not paused to menu initially
+  mGameObjectsLoaded = false; // Cytadela 2025: Level not loaded yet
   mFireOnce = false;
   mMap = false;
   mTotalTime = 0;
@@ -422,21 +423,24 @@ bool CCytadelaGame::runGame(const char *szLevel, GameState *state) {
     return false;
   }
   // create game objects interface and load a file into it
-  GameObjectsManager objects;
+  // Cytadela 2025: Use class member mGameObjects for state persistence
+  // Clear any existing data before loading new level
+  mGameObjects.clear();
   CMFile file;
   if (not file.open(szLevel)) {
     fprintf(stderr, "CCytadelaGame::runGame(): !CMFile::open(%s)\n", szLevel);
     mLastErrorDesc = "ERROR: COULD NOT LOAD A LEVEL MAP!";
     return false;
   }
-  if (not file.load(&objects)) {
+  if (not file.load(&mGameObjects)) {
     fprintf(stderr, "CCytadelaGame::runGame(): !CMFile::load(%s)\n", szLevel);
     mLastErrorDesc = "ERROR: COULD NOT LOAD A LEVEL MAP!";
     file.close();
     return false;
   }
+  mGameObjectsLoaded = true; // Mark that level data is loaded
   // add 3Dg interface to rendering interface
-  if (not mOGL->setGOManager(&objects)) {
+  if (not mOGL->setGOManager(&mGameObjects)) {
     fprintf(stderr, "CCytadelaGame::runGame(): !setGOInterface()\n");
     mLastErrorDesc = "ERROR: COULD NOT LOAD A LEVEL MAP!";
     file.close();
@@ -490,7 +494,7 @@ bool CCytadelaGame::runGame(const char *szLevel, GameState *state) {
       UIT_ROCKETLAUNCHER, *(Weapon *)mUsableItems[UIT_ROCKETLAUNCHER]));
   UpdateData sUpdData = {&mX,   &mZ, mSin, -mCos, mRotY,
                          mDiff, 0,   0,    0,     mPosition};
-  if (not mGameCtrl->init(&sUpdData, &objects, mOGL, mTexts)) {
+  if (not mGameCtrl->init(&sUpdData, &mGameObjects, mOGL, mTexts)) {
     fprintf(stderr, "CCytadelaGame::runGame(): !mGameCtrl->init()\n");
     mLastErrorDesc = "ERROR: COULD NOT INITIALIZE THE GAME!";
     mGameCtrl->release();
@@ -700,34 +704,27 @@ bool CCytadelaGame::runGame(const char *szLevel, GameState *state) {
 }
 
 // Cytadela 2025: Resume game without reinitializing - re-enter game loop with
-// preserved state
+// preserved state. OpenGL context is preserved because menu now renders in 3D.
 bool CCytadelaGame::resumeGame(GameState *state) {
-  fprintf(stderr,
-          "DEBUG resumeGame: entering, mPausedToMenu=%d, mGameCtrl=%p, "
-          "mOGL=%p, mSDL=%p\n",
-          mPausedToMenu, (void *)mGameCtrl, (void *)mOGL, (void *)mSDL);
 
-  if (!mPausedToMenu || !mGameCtrl) {
+  if (!mPausedToMenu || !mGameCtrl || !mGameObjectsLoaded) {
     mLastErrorDesc = "ERROR: No game session to resume!";
-    fprintf(stderr, "DEBUG resumeGame: no session to resume\n");
     return false;
   }
 
   // Clear the paused-to-menu flag
   mPausedToMenu = false;
-  fprintf(stderr, "DEBUG resumeGame: cleared pausedToMenu flag\n");
+
+  // Cytadela 2025: OpenGL context is preserved (menu renders in 3D mode),
+  // so no need to reload images or reinitialize anything.
+  // Just reset timing and continue the game loop.
 
   // Reset timing to avoid big delta after menu
   mLastTime = mSDL->getTicks();
-  fprintf(stderr, "DEBUG resumeGame: reset timing, mLastTime=%u\n", mLastTime);
 
   // Show resume message and clear input queue
-  fprintf(stderr, "DEBUG resumeGame: about to access mOGL->osd\n");
   mOGL->osd.addText(mLocInterface->getText(LOC_MENU_RESUME));
-  fprintf(stderr, "DEBUG resumeGame: added resume text\n");
   mSDL->clearEventQueue();
-  fprintf(stderr,
-          "DEBUG resumeGame: cleared event queue, entering game loop\n");
 
   // Beer-related local variables (reset for resume)
   uint32_t beerFrameTime = 0;
@@ -1049,21 +1046,37 @@ bool CCytadelaGame::decEnergy(uint16_t energy) {
 // Note: Cannot return to main menu and preserve game state due to local
 // GameObjectsManager in runGame(). Second ESC will quit game entirely.
 bool CCytadelaGame::showPauseMenu() {
-  // Display pause message - don't pause OSD so text scrolls in
+  // Display pause message
   mOGL->osd.addText(mLocInterface->getText(LOC_GAME_PAUSED));
 
-  // Draw one frame to show the pause text before we stop rendering
-  mOGL->osd.draw(mSin, mCos, 0);
-  mSDL->swapBuffers();
+  // Let the text scroll in for a moment before pausing
+  uint32_t scrollStartTime = mSDL->getTicks();
+  while (mSDL->getTicks() - scrollStartTime < 500) {
+    uint32_t curTime = mSDL->getTicks();
+    uint32_t diff = curTime - mLastTime;
+    mLastTime = curTime;
 
-  // Now pause the OSD for the wait loop
+    mOGL->renderFrame();
+    mOGL->osd.draw(mSin, mCos, diff);
+    mSDL->swapBuffers();
+    mSDL->delay(16); // ~60fps
+  }
+
+  // Now pause the OSD (stops text scrolling animation)
   mOGL->osd.setPause(true);
   mSDL->clearEventQueue();
 
   while (true) {
+    // Render the current frame with pause text visible
+    mOGL->renderFrame();
+    mOGL->osd.draw(mSin, mCos, 16); // Small diff to keep OSD rendered
+    mSDL->swapBuffers();
+
     SDLKey key = mSDL->readInputMenu();
     if (key == SDLK_ESCAPE) {
-      // Second ESC = quit game (cannot preserve state for return to menu)
+      // Cytadela 2025: Second ESC = return to main menu (state is preserved
+      // now)
+      mPausedToMenu = true; // Signal to main loop that we're pausing to menu
       mOGL->osd.setPause(false);
       return false;
     }

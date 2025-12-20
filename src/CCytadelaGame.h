@@ -30,6 +30,7 @@
 #include "CytadelaDefinitions.h"
 #include "GameControl.h"
 #include "Localization.h"
+#include "cmf/GameObjectsManager.h"
 #include <map>
 #include <stdint.h>
 
@@ -86,6 +87,10 @@ private:
   GameControl *mGameCtrl;
   Localization *mLocInterface;
   CCytadelaConfig *mConfig;
+
+  // Cytadela 2025: GameObjectsManager as class member for state persistence
+  GameObjectsManager mGameObjects;
+  bool mGameObjectsLoaded;
 
   // coords
   float mRotY;

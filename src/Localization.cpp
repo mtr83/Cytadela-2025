@@ -94,6 +94,9 @@ void Localization::setDefaultLocalization() {
   // Cytadela 2025: Resume option for pause menu
   if (not mLocalizationAvailable[LOC_MENU_RESUME])
     mLocalizedTexts[LOC_MENU_RESUME] = "WZNOW";
+  // Cytadela 2025: End game option for pause menu
+  if (not mLocalizationAvailable[LOC_MENU_END_GAME])
+    mLocalizedTexts[LOC_MENU_END_GAME] = "ZAKONCz";
   if (not mLocalizationAvailable[LOC_MENU_SPEED_SETTINGS])
     mLocalizedTexts[LOC_MENU_SPEED_SETTINGS] = "UST. SZYBKOsCI";
 

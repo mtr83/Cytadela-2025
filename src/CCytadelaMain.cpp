@@ -1295,21 +1295,28 @@ void CCytadelaMain::runMain() {
       fclose(debugMenu1);
     }
 
-    if (not menu.initMenu(saveNames)) {
-      FILE *debugMenu2 = fopen("/tmp/cytadela_debug.log", "a");
-      if (debugMenu2) {
-        fprintf(debugMenu2, "initMenu returned false\n");
-        fclose(debugMenu2);
+    // Cytadela 2025: Skip init when returning from paused game (OpenGL mode
+    // active)
+    if (!menu.isGameInProgress()) {
+      if (not menu.initMenu(saveNames)) {
+        FILE *debugMenu2 = fopen("/tmp/cytadela_debug.log", "a");
+        if (debugMenu2) {
+          fprintf(debugMenu2, "initMenu returned false\n");
+          fclose(debugMenu2);
+        }
+        menu.freeMenu();
+        fprintf(stderr, "Error: Failed to initialize menu - exiting\n");
+        // display information about the error that occured
+        errorScreen("ERROR WHILE INITIALIZING MENU!");
+        break;
       }
-      menu.freeMenu();
-      fprintf(stderr, "Error: Failed to initialize menu - exiting\n");
-      // display information about the error that occured
-      errorScreen("ERROR WHILE INITIALIZING MENU!");
-      break;
     }
     // run the menu
     MenuAction result = menu.runMenu();
-    menu.freeMenu();
+    // Cytadela 2025: Only free menu if not returning to game
+    if (!menu.isGameInProgress()) {
+      menu.freeMenu();
+    }
     bool showControllersHelp = false;
     switch (result) {
     case MENUACT_EXIT:
@@ -1358,12 +1365,60 @@ void CCytadelaMain::runMain() {
       mLevel = TRAINING5;
       showControllersHelp = true;
       break;
-    case MENUACT_RETURN_TO_GAME:
-      // Cytadela 2025: This action is no longer used since we can't preserve
-      // game state (GameObjectsManager is local in runGame). Just exit if
-      // triggered.
+    case MENUACT_RETURN_TO_GAME: {
+      // Cytadela 2025: Return to active game session - stay in 3D mode
+      // Disable OpenGL menu mode
+      menu.setOpenGLMode(nullptr);
+      if (not game.resumeGame(&mState)) {
+        game.freeGame();
+        openGL.freeOGL();
+        menu.setGameInProgress(false);
+        if (not mSDL->switchVideoMode(CSDL_DEFAULT_SCREEN_W,
+                                      CSDL_DEFAULT_SCREEN_H, CSDLClass::Mode2D))
+          break;
+        errorScreen(game.getLastErrorDesc());
+        continue;
+      }
+      // After resumeGame, check if we need to go back to menu again
+      if (game.isPausedToMenu()) {
+        // Set menu back to OpenGL mode
+        menu.setOpenGLMode(&openGL);
+        menu.setGameInProgress(true);
+        continue; // Stay in menu loop (3D mode)
+      }
+      // Game ended normally - free resources
+      game.freeGame();
+      openGL.freeOGL();
       menu.setGameInProgress(false);
+      if (not mSDL->switchVideoMode(CSDL_DEFAULT_SCREEN_W,
+                                    CSDL_DEFAULT_SCREEN_H, CSDLClass::Mode2D))
+        break;
+      mSDL->blackScreen();
+      mSDL->drawFrame();
+      if (mState.energy == 0) {
+        if (not gameOver())
+          errorScreen("COULDN'T DISPLAY 'GAME OVER' SCREEN :(");
+        continue;
+      }
+      if (mState.exitGame or mLevel >= TRAINING1)
+        continue;
+      if (not endLevel()) {
+        errorScreen("COULDN'T DISPLAY END LEVEL SCREEN!");
+        continue;
+      }
+      // Cytadela 2025: Continue to next level if applicable
+      if (((mLevel - 1) % 3) == 0) {
+        if (not chooseComplex()) {
+          errorScreen("ERROR: COULDN'T DISPLAY COMPLEX MENU!");
+          break;
+        }
+      } else {
+        mLevel = (Level)(mLevel + 1);
+      }
+      if (not mState.exitGame)
+        goto gameplay;
       continue;
+    }
     default:
       break;
     }
@@ -1409,6 +1464,13 @@ void CCytadelaMain::runMain() {
       if (not errorScreen(game.getLastErrorDesc()))
         break;
       continue;
+    }
+    // Cytadela 2025: Check if game paused to menu
+    if (game.isPausedToMenu()) {
+      // Stay in 3D mode, run menu with OpenGL rendering
+      menu.setOpenGLMode(&openGL);
+      menu.setGameInProgress(true);
+      continue; // Go back to menu loop without switching modes
     }
     // Game ended normally - free everything
     game.freeGame();

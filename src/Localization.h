@@ -169,7 +169,8 @@ typedef enum {
   LOC_MENU_AUDIO_SETTINGS,
   LOC_MENU_FULLSCREEN,
   LOC_MENU_WINDOWED,
-  LOC_MENU_RESUME, // Cytadela 2025: Resume game from pause
+  LOC_MENU_RESUME,   // Cytadela 2025: Resume game from pause
+  LOC_MENU_END_GAME, // Cytadela 2025: End current game (ZAKONCz)
 
   LOCALIZED_TEXTS_COUNT
 } LocalizedTexts;
