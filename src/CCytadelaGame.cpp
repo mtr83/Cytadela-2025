@@ -702,20 +702,32 @@ bool CCytadelaGame::runGame(const char *szLevel, GameState *state) {
 // Cytadela 2025: Resume game without reinitializing - re-enter game loop with
 // preserved state
 bool CCytadelaGame::resumeGame(GameState *state) {
+  fprintf(stderr,
+          "DEBUG resumeGame: entering, mPausedToMenu=%d, mGameCtrl=%p, "
+          "mOGL=%p, mSDL=%p\n",
+          mPausedToMenu, (void *)mGameCtrl, (void *)mOGL, (void *)mSDL);
+
   if (!mPausedToMenu || !mGameCtrl) {
     mLastErrorDesc = "ERROR: No game session to resume!";
+    fprintf(stderr, "DEBUG resumeGame: no session to resume\n");
     return false;
   }
 
   // Clear the paused-to-menu flag
   mPausedToMenu = false;
+  fprintf(stderr, "DEBUG resumeGame: cleared pausedToMenu flag\n");
 
   // Reset timing to avoid big delta after menu
   mLastTime = mSDL->getTicks();
+  fprintf(stderr, "DEBUG resumeGame: reset timing, mLastTime=%u\n", mLastTime);
 
   // Show resume message and clear input queue
+  fprintf(stderr, "DEBUG resumeGame: about to access mOGL->osd\n");
   mOGL->osd.addText(mLocInterface->getText(LOC_MENU_RESUME));
+  fprintf(stderr, "DEBUG resumeGame: added resume text\n");
   mSDL->clearEventQueue();
+  fprintf(stderr,
+          "DEBUG resumeGame: cleared event queue, entering game loop\n");
 
   // Beer-related local variables (reset for resume)
   uint32_t beerFrameTime = 0;
@@ -731,12 +743,14 @@ bool CCytadelaGame::resumeGame(GameState *state) {
 #endif
 
   // Re-enter main game loop (same as in runGame)
+  fprintf(stderr, "DEBUG resumeGame: entering while loop\n");
   while (true) {
     curTime = mSDL->getTicks();
     mDiff = curTime - mLastTime;
     if (mDiff == 0)
       continue;
     mLastTime = curTime;
+    fprintf(stderr, "DEBUG resumeGame: loop iteration, mDiff=%u\n", mDiff);
     if (mEnergy < 10) {
       lowEnergySoundDelay -= mDiff;
       if (lowEnergySoundDelay <= 0) {
@@ -756,8 +770,10 @@ bool CCytadelaGame::resumeGame(GameState *state) {
 #endif
     if (mDiff > 100)
       mDiff = 100;
+    fprintf(stderr, "DEBUG resumeGame: about to call processInput\n");
     if (not processInput())
       break;
+    fprintf(stderr, "DEBUG resumeGame: processInput returned true\n");
     if (mPause) {
       int32_t pauseTime = curTime - mPauseStartTime;
       if (pauseTime > 10000) {
@@ -776,6 +792,7 @@ bool CCytadelaGame::resumeGame(GameState *state) {
       continue;
     }
     mTotalTime += mDiff;
+    fprintf(stderr, "DEBUG resumeGame: about to access mGameCtrl->mExhaust\n");
     if (not mPotion)
       mWalkSpeed = mStandardWalkSpeed * (1.0f - mGameCtrl->mExhaust / 2.27f);
     else {
@@ -1029,6 +1046,8 @@ bool CCytadelaGame::decEnergy(uint16_t energy) {
 }
 
 // Cytadela 2025: In-game pause menu with Resume option
+// Note: Cannot return to main menu and preserve game state due to local
+// GameObjectsManager in runGame(). Second ESC will quit game entirely.
 bool CCytadelaGame::showPauseMenu() {
   // Display pause message - don't pause OSD so text scrolls in
   mOGL->osd.addText(mLocInterface->getText(LOC_GAME_PAUSED));
@@ -1044,9 +1063,8 @@ bool CCytadelaGame::showPauseMenu() {
   while (true) {
     SDLKey key = mSDL->readInputMenu();
     if (key == SDLK_ESCAPE) {
-      // Second ESC = exit to menu, preserving game state
+      // Second ESC = quit game (cannot preserve state for return to menu)
       mOGL->osd.setPause(false);
-      mPausedToMenu = true; // Mark that we're paused to menu (preserve state)
       return false;
     }
     if (key == SDLK_RETURN or key == SDLK_SPACE) {
