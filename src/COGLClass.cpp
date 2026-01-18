@@ -27,8 +27,8 @@
 
 #include "COGLClass.h"
 #include "CCytadelaConfig.h" // Cytadela 2025: For FOV setting
+#include "CSDLClass.h"       // Cytadela 2025: For SDL2 window access
 #include "farread.h"
-#include <SDL_video.h>
 #include <algorithm>
 #include <cstdlib>
 #include <math.h>
@@ -1840,7 +1840,13 @@ void COGLClass::freeMenuTexture(GLuint texture) {
   }
 }
 
-void COGLClass::swapBuffers() { SDL_GL_SwapBuffers(); }
+// Cytadela 2025: SDL2 - use SDL_GL_SwapWindow instead of SDL_GL_SwapBuffers
+void COGLClass::swapBuffers() {
+  SDL_Window *window = CSDLClass::instance()->getWindow();
+  if (window) {
+    SDL_GL_SwapWindow(window);
+  }
+}
 
 // ============================================================================
 // Cytadela 2025: Overlay menu rendering

@@ -26,7 +26,15 @@
 #define _COGLClass_H_
 
 #include "cmf/GameObjectsManager.h"
-#include <SDL_opengl.h>
+// Cytadela 2025: SDL2 + OpenGL includes
+#include <SDL.h>
+#ifdef __APPLE__
+#include <OpenGL/gl.h>
+#include <OpenGL/glu.h>
+#else
+#include <GL/gl.h>
+#include <GL/glu.h>
+#endif
 #include <list>
 #include <vector>
 

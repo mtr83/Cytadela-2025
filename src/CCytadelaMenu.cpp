@@ -733,7 +733,7 @@ MenuAction CCytadelaMenu::runMenu() {
   mLastTime = mSDL->getTicks();
   // main loop of the menu
   while (action == MENUACT_CONTINUE) {
-    SDLKey key = mSDL->readInputMenu();
+    SDL_Keycode key = mSDL->readInputMenu();
     // check which events occured
     switch (key) {
     case SDLK_UP: {

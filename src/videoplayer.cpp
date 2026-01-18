@@ -1,10 +1,8 @@
-/* libSDL and libVLC sample code
- * Copyright © 2008 Sam Hocevar <sam@zoy.org>
-
- Copyright (c) 2010, 2013 Tomasz Kazmierczak
- Copyright (c) 2010 Tomasz Wisniewski
- Modified the original code by Sam Hocevar in order to adapt to the game and
- relicensed from Do What The Fuck You Want To Public License to GNU GPLv3
+/* libSDL2 and libVLC sample code
+ * Based on original code by Sam Hocevar <sam@zoy.org>
+ *
+ Copyright 2025-2026 Michał Trojan. License: GNU GPL v3.
+ Based on original work by Tomasz Kaźmierczak and Tomasz Wisniewski.
 
  This file is part of Cytadela
 
@@ -27,6 +25,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include <SDL.h>
 #include <SDL_mutex.h>
@@ -36,87 +35,100 @@
 #define VIDEOWIDTH 640
 #define VIDEOHEIGHT 400
 
-struct ctx {
-  SDL_Surface *surf;
+// SDL2 video context
+struct VideoContext {
+  SDL_Window *window;
+  SDL_Renderer *renderer;
+  SDL_Texture *texture;
   SDL_mutex *mutex;
+  uint8_t *pixels;
+  int pitch;
 };
 
-static void *lock(void *data, void **p_pixels) {
-  struct ctx *ctx = (struct ctx *)data;
-
+static void *lockVideo(void *data, void **p_pixels) {
+  struct VideoContext *ctx = (struct VideoContext *)data;
   SDL_LockMutex(ctx->mutex);
-  SDL_LockSurface(ctx->surf);
-  *p_pixels = ctx->surf->pixels;
-  return NULL; /* picture identifier, not needed here */
+  *p_pixels = ctx->pixels;
+  return NULL;
 }
 
-static void unlock(void *data, void *id, void *const *p_pixels) {
-  struct ctx *ctx = (struct ctx *)data;
-
-  SDL_UnlockSurface(ctx->surf);
+static void unlockVideo(void *data, void *id, void *const *p_pixels) {
+  struct VideoContext *ctx = (struct VideoContext *)data;
   SDL_UnlockMutex(ctx->mutex);
-
-  assert(id == NULL); /* picture identifier, not needed here */
+  (void)id;
+  (void)p_pixels;
 }
 
-static void display(void *data, void *id) {
-  /* VLC wants to display the video */
+static void displayVideo(void *data, void *id) {
   (void)data;
-  assert(id == NULL);
+  (void)id;
 }
 
-bool play(const char *filename, SDL_Surface *screen, bool offOnFinish,
+// Helper function to cleanup resources
+static void cleanupVideoContext(struct VideoContext *ctx) {
+  if (ctx->mutex)
+    SDL_DestroyMutex(ctx->mutex);
+  if (ctx->pixels)
+    free(ctx->pixels);
+  if (ctx->texture)
+    SDL_DestroyTexture(ctx->texture);
+  if (ctx->renderer)
+    SDL_DestroyRenderer(ctx->renderer);
+}
+
+// SDL2 implementation using window and renderer
+bool play(const char *filename, SDL_Window *window, bool offOnFinish,
           bool audio) {
-  libvlc_instance_t *libvlc;
-  libvlc_media_t *m;
-  libvlc_media_player_t *mp;
-  char const *vlc_argv[] = {
-      "--ignore-config",                     /* Don't use VLC's config files */
-      audio ? "" : "--noaudio", "--no-xlib", /* tell VLC to not use Xlib */
-      "--no-video-title-show"};
+  if (!window) {
+    fprintf(stderr, "ERROR: Video playback requires a valid SDL_Window\n");
+    return false;
+  }
+
+  libvlc_instance_t *libvlc = NULL;
+  libvlc_media_t *m = NULL;
+  libvlc_media_player_t *mp = NULL;
+  char const *vlc_argv[] = {"--ignore-config", audio ? "" : "--noaudio",
+                            "--no-xlib", "--no-video-title-show"};
   int vlc_argc = sizeof(vlc_argv) / sizeof(*vlc_argv);
 
-  SDL_Surface *empty;
-  SDL_Event event;
-  SDL_Rect rect;
+  struct VideoContext ctx;
+  memset(&ctx, 0, sizeof(ctx));
+  ctx.window = window;
 
-  struct ctx ctx;
-
-  empty = SDL_CreateRGBSurface(SDL_SWSURFACE, VIDEOWIDTH, VIDEOHEIGHT,
-                               screen->format->BitsPerPixel, 0, 0, 0, 0);
-  uint32_t aMask = 0;
-#if SDL_BYTEORDER == SDL_BIG_ENDIAN
-  uint32_t bMask = 0xFF0000;
-  uint32_t gMask = 0x00FF00;
-  uint32_t rMask = 0x0000FF;
-  if (screen->format->BitsPerPixel == 32) {
-    bMask = 0xFF000000;
-    gMask = 0x00FF0000;
-    rMask = 0x0000FF00;
-    aMask = 0x000000FF;
+  // Create renderer for this window
+  ctx.renderer = SDL_CreateRenderer(
+      window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+  if (!ctx.renderer) {
+    fprintf(stderr, "ERROR: SDL_CreateRenderer failed: %s\n", SDL_GetError());
+    return false;
   }
-#else
-  uint32_t bMask = 0x000000FF;
-  uint32_t gMask = 0x0000FF00;
-  uint32_t rMask = 0x00FF0000;
-  if (screen->format->BitsPerPixel == 32)
-    aMask = 0xFF000000;
-#endif
-  ctx.surf = SDL_CreateRGBSurface(SDL_SWSURFACE, VIDEOWIDTH, VIDEOHEIGHT,
-                                  screen->format->BitsPerPixel, rMask, gMask,
-                                  bMask, aMask);
+
+  // Create texture for video frames
+  ctx.texture =
+      SDL_CreateTexture(ctx.renderer, SDL_PIXELFORMAT_BGRA32,
+                        SDL_TEXTUREACCESS_STREAMING, VIDEOWIDTH, VIDEOHEIGHT);
+  if (!ctx.texture) {
+    fprintf(stderr, "ERROR: SDL_CreateTexture failed: %s\n", SDL_GetError());
+    cleanupVideoContext(&ctx);
+    return false;
+  }
+
+  // Allocate pixel buffer for VLC output
+  ctx.pitch = VIDEOWIDTH * 4; // BGRA32
+  ctx.pixels = (uint8_t *)malloc(VIDEOHEIGHT * ctx.pitch);
+  if (!ctx.pixels) {
+    cleanupVideoContext(&ctx);
+    return false;
+  }
+  memset(ctx.pixels, 0, VIDEOHEIGHT * ctx.pitch);
 
   ctx.mutex = SDL_CreateMutex();
 
-  /*
-   *  Initialise libVLC
-   */
+  // Initialize libVLC
   libvlc = libvlc_new(vlc_argc, vlc_argv);
   if (libvlc == NULL) {
     fprintf(stderr, "ERROR: libvlc_new() failed - VLC not available\n");
-    SDL_DestroyMutex(ctx.mutex);
-    SDL_FreeSurface(ctx.surf);
-    SDL_FreeSurface(empty);
+    cleanupVideoContext(&ctx);
     return false;
   }
 
@@ -125,9 +137,7 @@ bool play(const char *filename, SDL_Surface *screen, bool offOnFinish,
     fprintf(stderr, "ERROR: libvlc_media_new_path() failed for: %s\n",
             filename);
     libvlc_release(libvlc);
-    SDL_DestroyMutex(ctx.mutex);
-    SDL_FreeSurface(ctx.surf);
-    SDL_FreeSurface(empty);
+    cleanupVideoContext(&ctx);
     return false;
   }
 
@@ -137,83 +147,91 @@ bool play(const char *filename, SDL_Surface *screen, bool offOnFinish,
   if (mp == NULL) {
     fprintf(stderr, "ERROR: libvlc_media_player_new_from_media() failed\n");
     libvlc_release(libvlc);
-    SDL_DestroyMutex(ctx.mutex);
-    SDL_FreeSurface(ctx.surf);
-    SDL_FreeSurface(empty);
+    cleanupVideoContext(&ctx);
     return false;
   }
 
-  libvlc_video_set_callbacks(mp, lock, unlock, display, &ctx);
-  char format[40];
-  sprintf(format, "RV%d", screen->format->BitsPerPixel);
-  libvlc_video_set_format(mp, format, VIDEOWIDTH, VIDEOHEIGHT,
-                          VIDEOWIDTH * (screen->format->BitsPerPixel / 8));
+  // Set up VLC to render to our pixel buffer
+  libvlc_video_set_callbacks(mp, lockVideo, unlockVideo, displayVideo, &ctx);
+  libvlc_video_set_format(mp, "BGRA", VIDEOWIDTH, VIDEOHEIGHT, ctx.pitch);
   libvlc_media_player_play(mp);
 
-  /*
-   *  Main loop
-   */
-  rect.w = 0;
-  rect.h = 0;
-  rect.x = (int)((screen->w - VIDEOWIDTH) / 2);
-  rect.y = (int)((screen->h - VIDEOHEIGHT) / 2);
+  // Get window size for centering video
+  int windowW = 0, windowH = 0;
+  SDL_GetWindowSize(window, &windowW, &windowH);
+  SDL_Rect destRect;
+  destRect.x = (windowW - VIDEOWIDTH) / 2;
+  destRect.y = (windowH - VIDEOHEIGHT) / 2;
+  destRect.w = VIDEOWIDTH;
+  destRect.h = VIDEOHEIGHT;
 
-  while (true) {
-    int action = 0;
-    bool stop = false;
-    /* Keys: enter, escape (quit) */
+  // Main playback loop
+  SDL_Event event;
+  bool running = true;
+
+  while (running) {
+    // Handle events
     while (SDL_PollEvent(&event)) {
       switch (event.type) {
       case SDL_QUIT:
-        stop = true;
+        running = false;
         break;
       case SDL_KEYDOWN:
-        action = event.key.keysym.sym;
+        switch (event.key.keysym.sym) {
+        case SDLK_ESCAPE:
+        case SDLK_RETURN:
+        case SDLK_KP_ENTER:
+          running = false;
+          break;
+        case SDLK_SPACE:
+          libvlc_media_player_pause(mp);
+          break;
+        default:
+          break;
+        }
         break;
       }
     }
-    if (stop)
-      break;
 
-    switch (action) {
-    case SDLK_ESCAPE:
-    case SDLK_RETURN:
-    case SDLK_KP_ENTER:
-      stop = true;
-      break;
-    case ' ':
-      libvlc_media_player_pause(mp);
-      break;
-    }
-    if (stop)
-      break;
-
-    /* Blitting the surface does not prevent it from being locked and
-     * written to by another thread, so we use this additional mutex. */
+    // Update texture from pixel buffer
     SDL_LockMutex(ctx.mutex);
-    SDL_BlitSurface(ctx.surf, NULL, screen, &rect);
+    SDL_UpdateTexture(ctx.texture, NULL, ctx.pixels, ctx.pitch);
     SDL_UnlockMutex(ctx.mutex);
 
-    SDL_Flip(screen);
+    // Render
+    SDL_SetRenderDrawColor(ctx.renderer, 0, 0, 0, 255);
+    SDL_RenderClear(ctx.renderer);
+    SDL_RenderCopy(ctx.renderer, ctx.texture, NULL, &destRect);
+    SDL_RenderPresent(ctx.renderer);
+
     SDL_Delay(10);
 
-    SDL_BlitSurface(empty, NULL, screen, &rect);
-
+    // Check if playback ended
     libvlc_state_t state = libvlc_media_player_get_state(mp);
-    if (state == libvlc_Ended and offOnFinish)
+    if (state == libvlc_Ended && offOnFinish)
       break;
   }
 
-  /*
-   * Stop stream and clean up libVLC
-   */
+  // Cleanup VLC
   libvlc_media_player_stop(mp);
   libvlc_media_player_release(mp);
   libvlc_release(libvlc);
 
-  SDL_DestroyMutex(ctx.mutex);
-  SDL_FreeSurface(ctx.surf);
-  SDL_FreeSurface(empty);
+  // Cleanup SDL resources
+  cleanupVideoContext(&ctx);
 
   return true;
+}
+
+// Legacy SDL_Surface API - stub for compatibility
+bool play(const char *filename, SDL_Surface *screen, bool offOnFinish,
+          bool audio) {
+  fprintf(
+      stderr,
+      "Video playback: Legacy SDL_Surface API deprecated, use SDL_Window\n");
+  (void)filename;
+  (void)screen;
+  (void)offOnFinish;
+  (void)audio;
+  return false;
 }

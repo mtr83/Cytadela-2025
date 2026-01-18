@@ -1,6 +1,7 @@
 #!/bin/bash
 # Cytadela 2025 Build Script
 # Builds the game and copies HD textures to the app bundle
+# Updated for SDL2
 
 set -e
 
@@ -8,24 +9,29 @@ PROJECT_DIR="/Volumes/T7/Development/Cytadela"
 APP_BUNDLE="$PROJECT_DIR/Cytadela2025.app"
 SRC_DIR="$PROJECT_DIR/src"
 
-echo "=== Cytadela 2025 Build Script ==="
+echo "=== Cytadela 2025 Build Script (SDL2) ==="
 echo ""
+
+# SDL2 flags
+SDL2_CFLAGS=$(sdl2-config --cflags)
+SDL2_LIBS=$(sdl2-config --libs)
 
 # Step 1: Compile all source files
 echo "[1/4] Compiling source files..."
 cd "$SRC_DIR"
 # Compile all .cpp files including subdirectories (full rebuild)
 find . -name "*.cpp" -not -name "._*" | while read f; do
-    g++ -g -O0 -I/opt/homebrew/include/SDL -D_THREAD_SAFE \
+    g++ -g -O0 $SDL2_CFLAGS \
         -I/Applications/VLC.app/Contents/MacOS/include -I. -I./cmf -I./3Dg \
         -c "$f" -o "$(basename "${f%.cpp}.o")" 2>&1 | grep -E "error:" || true
 done
 
 # Step 2: Link
 echo "[2/4] Linking..."
-g++ -g -O0 -framework OpenGL -L/Applications/VLC.app/Contents/MacOS/lib \
+g++ -g -O0 -framework OpenGL -framework CoreFoundation \
+    -L/Applications/VLC.app/Contents/MacOS/lib \
     -o cytadela *.o \
-    -L/opt/homebrew/lib -lSDLmain -lSDL -Wl,-framework,Cocoa -lSDL2_mixer -lvlc
+    $SDL2_LIBS -lSDL2_mixer -lvlc
 
 # Step 3: Copy to app bundle
 echo "[3/4] Copying to app bundle..."

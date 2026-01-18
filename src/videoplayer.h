@@ -1,8 +1,9 @@
 /*
- File: videoplayer.h
- Copyright (c) 2010 Tomasz Kazmierczak
+  File: videoplayer.h
+  Copyright 2025-2026 Michał Trojan. License: GNU GPL v3.
+  Based on original work by Tomasz Kaźmierczak.
 
- This file is part of Cytadela
+  This file is part of Cytadela
 
  *   This program is free software; you can redistribute it and/or modify  *
  *   it under the terms of the GNU General Public License as published by  *
@@ -21,6 +22,14 @@
 #ifndef _VIDEOPLAYER_H_
 #define _VIDEOPLAYER_H_
 
-bool play(const char *filename, SDL_Surface *screen, bool offOnFinish, bool audio);
+#include <SDL.h>
+
+// Cytadela 2025: SDL2 - use SDL_Window instead of SDL_Surface
+bool play(const char *filename, SDL_Window *window, bool offOnFinish,
+          bool audio);
+
+// Legacy API for compatibility (deprecated)
+bool play(const char *filename, SDL_Surface *screen, bool offOnFinish,
+          bool audio);
 
 #endif //_VIDEOPLAYER_H_

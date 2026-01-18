@@ -1,6 +1,7 @@
 /*
   File name: CSDLClass.cpp
   Copyright: (C) 2005 - 2013 Tomasz Kazmierczak
+  Modified: 2025 - SDL2 Migration
 
   This file is part of Cytadela
 
@@ -30,51 +31,40 @@ CSDLClass *CSDLClass::instance() {
 
 // init/free functions
 CSDLClass::CSDLClass()
-    : mScreen(0), mJoystick(0), mMusic(0), mAudioAvailable(false),
-      mAudioEnabled(true), mLoadedSoundsCount(0), mMenuMouseXPos(0),
-      mMenuMouseYPos(0), mLastMouseInputTime(0), mLastJoyInputTime(0),
-      mScreenSizesCount(0), mScreenSizes(0), mScreenMode(FullScreen) {
+    : mWindow(nullptr), mGLContext(nullptr), mRenderer(nullptr),
+      mRenderTarget(nullptr), mJoystick(nullptr), mMusic(nullptr),
+      mAudioAvailable(false), mAudioEnabled(true), mLoadedSoundsCount(0),
+      mMenuMouseXPos(0), mMenuMouseYPos(0), mLastMouseInputTime(0),
+      mLastJoyInputTime(0), mScreenSizesCount(0), mScreenSizes(nullptr),
+      mScreenMode(FullScreen), mCurrentVideoMode(Mode2D),
+      mCurrentWidth(CSDL_DEFAULT_SCREEN_W),
+      mCurrentHeight(CSDL_DEFAULT_SCREEN_H) {
   memset(mSounds, 0, sizeof(mSounds));
 }
 
 bool CSDLClass::init() {
-  uint32_t flags = SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_TIMER |
-                   SDL_INIT_AUDIO | SDL_INIT_NOPARACHUTE;
-#if !defined(__MINGW32__) && !defined(__APPLE__)
-  flags |= SDL_INIT_EVENTTHREAD; /* Not supported on Windows or Mac OS X */
-#endif
-  if (-1 == SDL_Init(flags)) {
+  // SDL2: Initialization flags (SDL_INIT_EVENTTHREAD removed,
+  // SDL_INIT_NOPARACHUTE removed)
+  uint32_t flags =
+      SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_TIMER | SDL_INIT_AUDIO;
+  if (SDL_Init(flags) < 0) {
     fprintf(stderr, "!SDL_Init(): %s\n", SDL_GetError());
     return false;
   }
 
-  // check for needed screen sizes
-  // size for 2D video mode
-  flags = SDL_HWSURFACE | SDL_FULLSCREEN | SDL_DOUBLEBUF;
-  if (not SDL_VideoModeOK(CSDL_DEFAULT_SCREEN_W, CSDL_DEFAULT_SCREEN_H, 24,
-                          flags)) {
-    fprintf(stderr, "Hardware surface in %sx%s mode not available!\n",
-            CSDL_DEFAULT_SCREEN_W_TXT, CSDL_DEFAULT_SCREEN_H_TXT);
-    SDL_Quit();
-    return false;
-  }
-  // sizes for OpenGL (we need at least one of them)
-  flags &= ~SDL_DOUBLEBUF;
-  flags |= SDL_OPENGL;
-
-  // Cytadela 2025: Get native desktop resolution for true fullscreen
-  const SDL_VideoInfo *videoInfo = SDL_GetVideoInfo();
+  // SDL2: Get native desktop resolution
+  SDL_DisplayMode displayMode;
   static char nativeW[16], nativeH[16];
   static int32_t nativeWidth = 1920, nativeHeight = 1080; // fallback
-  if (videoInfo && videoInfo->current_w > 0 && videoInfo->current_h > 0) {
-    nativeWidth = videoInfo->current_w;
-    nativeHeight = videoInfo->current_h;
+  if (SDL_GetCurrentDisplayMode(0, &displayMode) == 0) {
+    nativeWidth = displayMode.w;
+    nativeHeight = displayMode.h;
     fprintf(stdout,
             "Cytadela 2025: Native display resolution detected: %dx%d\n",
             nativeWidth, nativeHeight);
   }
-  sprintf(nativeW, "%d", nativeWidth);
-  sprintf(nativeH, "%d", nativeHeight);
+  snprintf(nativeW, sizeof(nativeW), "%d", nativeWidth);
+  snprintf(nativeH, sizeof(nativeH), "%d", nativeHeight);
 
   static ScreenSize sizes[] = {
       // Native resolution first for true fullscreen
@@ -102,41 +92,21 @@ bool CSDLClass::init() {
   sizes[0].resolution[0] = nativeWidth;
   sizes[0].resolution[1] = nativeHeight;
 
-  bool anySizeAvailable = false;
-  // how many sizes the ScreenSizes array consists of?
+  // SDL2: All display modes are available (no need to check SDL_VideoModeOK)
   mScreenSizesCount = sizeof(sizes) / sizeof(ScreenSize);
-  for (int32_t i = 0; i < mScreenSizesCount; i++) {
-    if (SDL_VideoModeOK(sizes[i].resolution[0], sizes[i].resolution[1], 24,
-                        flags) < 16)
-      sizes[i].available = false;
-    else
-      anySizeAvailable = true;
-  }
-  if (not anySizeAvailable) {
-    fprintf(stderr,
-            "No required screen resolutions in OpenGL mode available!\n"
-            "At least one of the following screen resolutions in OpenGL\n"
-            "mode is needed to run the game (in at least 16 bit color\n"
-            "mode):\n");
-    for (int32_t i = 0; i < mScreenSizesCount; i++)
-      fprintf(stderr, "%dx%d ", sizes[i].resolution[0], sizes[i].resolution[1]);
-    fprintf(stderr, "\n");
-    SDL_Quit();
-    return false;
-  }
   mScreenSizes = sizes;
 
   SDL_ShowCursor(SDL_DISABLE);
 
   // if there is a joystick then we enable it's events and open it
-  mJoystick = 0;
+  mJoystick = nullptr;
   if (SDL_NumJoysticks() > 0) {
     SDL_JoystickEventState(SDL_ENABLE);
     mJoystick = SDL_JoystickOpen(0);
   }
 
-  // audio initialization
-  if (0 == Mix_OpenAudio(44100, AUDIO_S16, 2, 4096))
+  // audio initialization using SDL2_mixer
+  if (Mix_OpenAudio(44100, AUDIO_S16, 2, 4096) == 0)
     mAudioAvailable = true;
   else
     fprintf(stderr, "!Mix_OpenAudio(44100, AUDIO_S16, 2, 4096): %s\n",
@@ -152,45 +122,109 @@ bool CSDLClass::switchVideoMode(int32_t width, int32_t height, VideoMode vmode,
   if (smode != NoChange)
     mScreenMode = smode;
 
-  uint32_t flags = SDL_HWSURFACE;
-  if (mScreenMode == FullScreen)
-    flags |= SDL_FULLSCREEN;
+  // SDL2: Destroy existing window/context/renderer
+  if (mGLContext) {
+    SDL_GL_DeleteContext(mGLContext);
+    mGLContext = nullptr;
+  }
+  if (mRenderer) {
+    SDL_DestroyRenderer(mRenderer);
+    mRenderer = nullptr;
+  }
+  if (mWindow) {
+    SDL_DestroyWindow(mWindow);
+    mWindow = nullptr;
+  }
+
+  // SDL2: Build window flags
+  Uint32 windowFlags = SDL_WINDOW_SHOWN;
+  if (mScreenMode == FullScreen) {
+    windowFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+  } else {
+    windowFlags |= SDL_WINDOW_RESIZABLE;
+  }
 
   switch (vmode) {
   case Mode2D: {
-    flags |= SDL_DOUBLEBUF;
+    // 2D mode: Use SDL_Renderer for menu rendering
+    mWindow =
+        SDL_CreateWindow("Cytadela 2025", SDL_WINDOWPOS_CENTERED,
+                         SDL_WINDOWPOS_CENTERED, width, height, windowFlags);
+    if (!mWindow) {
+      fprintf(stderr, "!SDL_CreateWindow(%d, %d, 2D): %s\n", width, height,
+              SDL_GetError());
+      return false;
+    }
+    mRenderer = SDL_CreateRenderer(mWindow, -1, SDL_RENDERER_ACCELERATED);
+    if (!mRenderer) {
+      fprintf(stderr, "!SDL_CreateRenderer(): %s\n", SDL_GetError());
+      SDL_DestroyWindow(mWindow);
+      mWindow = nullptr;
+      return false;
+    }
+    mCurrentVideoMode = Mode2D;
     break;
   }
   case Mode3D: {
-    // attribs for OGL
+    // 3D mode: Use OpenGL context
+    windowFlags |= SDL_WINDOW_OPENGL;
+
+    // SDL2: Set OpenGL attributes before creating window
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 1);
     SDL_GL_SetAttribute(SDL_GL_ACCUM_RED_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_ACCUM_GREEN_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_ACCUM_BLUE_SIZE, 8);
-    flags |= SDL_OPENGL;
+
+    mWindow =
+        SDL_CreateWindow("Cytadela 2025", SDL_WINDOWPOS_CENTERED,
+                         SDL_WINDOWPOS_CENTERED, width, height, windowFlags);
+    if (!mWindow) {
+      fprintf(stderr, "!SDL_CreateWindow(%d, %d, 3D): %s\n", width, height,
+              SDL_GetError());
+      return false;
+    }
+    mGLContext = SDL_GL_CreateContext(mWindow);
+    if (!mGLContext) {
+      fprintf(stderr, "!SDL_GL_CreateContext(): %s\n", SDL_GetError());
+      SDL_DestroyWindow(mWindow);
+      mWindow = nullptr;
+      return false;
+    }
+    // Enable VSync
+    SDL_GL_SetSwapInterval(1);
+    mCurrentVideoMode = Mode3D;
     break;
   }
   }
 
-  mScreen = SDL_SetVideoMode(width, height, 24, flags);
-
-  if (mScreen == 0) {
-    fprintf(stderr, "!SDL_SetVideoMode(%d, %d, %s): %s\n", width, height,
-            (flags & SDL_OPENGL) ? "3D" : "2D", SDL_GetError());
-    return false;
-  }
+  mCurrentWidth = width;
+  mCurrentHeight = height;
   return true;
 }
 
 void CSDLClass::free() {
   freeSounds();
   Mix_CloseAudio();
-  if (mJoystick != 0)
+  if (mJoystick != nullptr)
     SDL_JoystickClose(mJoystick);
-  SDL_WM_GrabInput(SDL_GRAB_OFF);
+  // SDL2: No SDL_WM_GrabInput, use SDL_SetRelativeMouseMode
+  SDL_SetRelativeMouseMode(SDL_FALSE);
   SDL_ShowCursor(SDL_ENABLE);
+
+  if (mGLContext) {
+    SDL_GL_DeleteContext(mGLContext);
+    mGLContext = nullptr;
+  }
+  if (mRenderer) {
+    SDL_DestroyRenderer(mRenderer);
+    mRenderer = nullptr;
+  }
+  if (mWindow) {
+    SDL_DestroyWindow(mWindow);
+    mWindow = nullptr;
+  }
   SDL_Quit();
 }
 
@@ -207,7 +241,7 @@ void CSDLClass::clearEventQueue() {
     ;
 }
 
-SDLKey CSDLClass::readInputMenu() {
+SDL_Keycode CSDLClass::readInputMenu() {
   uint32_t time = SDL_GetTicks();
   SDL_Event event;
   // check if there are any events
@@ -256,27 +290,21 @@ SDLKey CSDLClass::readInputMenu() {
       break;
     }
 
+    case SDL_QUIT:
+      // SDL2: Handle window close button
+      return SDLK_ESCAPE;
+
     default:
       break;
     }
   }
-  // Cytadela 2025: DISABLED - SDL_GetMouseState returns false positives on
-  // macOS causing immediate menu exit. Use keyboard RETURN/SPACE instead. get
-  // mouse input if (SDL_GetMouseState(0, 0) & SDL_BUTTON(SDL_BUTTON_LEFT) or
-  //     SDL_GetMouseState(0, 0) & SDL_BUTTON(SDL_BUTTON_RIGHT)) {
-  //   if (time - mLastMouseInputTime < 250)
-  //     return SDLK_UNKNOWN;
-  //   mLastMouseInputTime = time;
-  //   fprintf(stderr, "[INPUT] Mouse button -> RETURN\n");
-  //   return SDLK_RETURN;
-  // } else // if mouse buttons are released we don't delay their next input
-  //   mLastMouseInputTime = time - 250;
+
   // get joystick input
-  if (mJoystick != 0) {
+  if (mJoystick != nullptr) {
     int16_t y = SDL_JoystickGetAxis(mJoystick, 1);
     bool joyBtnPressed = (bool)SDL_JoystickGetButton(mJoystick, 0);
     // if there is no input from joy we don't delay its next input
-    if (y < 3200 and y > -3200 and not joyBtnPressed) {
+    if (y < 3200 && y > -3200 && !joyBtnPressed) {
       mLastJoyInputTime = time - 250;
       return SDLK_UNKNOWN;
     }
@@ -330,41 +358,33 @@ void CSDLClass::readInputGame(InputArray *inputArray) {
       inputArray->mouseY = event.motion.yrel;
       break;
     }
+    case SDL_QUIT:
+      // SDL2: Handle window close - treat as escape
+      inputArray->key[readCounter] = SDLK_ESCAPE;
+      inputArray->status[readCounter] = true;
+      ++readCounter;
+      break;
     default:
       break;
     }
   }
-  inputArray->keyMap = SDL_GetKeyState(0);
+  // SDL2: Use SDL_GetKeyboardState instead of SDL_GetKeyState
+  inputArray->keyState = SDL_GetKeyboardState(nullptr);
+
   // if left mouse button is pressed
-  if (SDL_GetMouseState(0, 0) & SDL_BUTTON(SDL_BUTTON_LEFT))
-    inputArray->lmb = true;
-  else
-    inputArray->lmb = false;
-  if (SDL_GetMouseState(0, 0) & SDL_BUTTON(SDL_BUTTON_RIGHT))
-    inputArray->rmb = true;
-  else
-    inputArray->rmb = false;
+  Uint32 mouseButtons = SDL_GetMouseState(nullptr, nullptr);
+  inputArray->lmb = (mouseButtons & SDL_BUTTON(SDL_BUTTON_LEFT)) != 0;
+  inputArray->rmb = (mouseButtons & SDL_BUTTON(SDL_BUTTON_RIGHT)) != 0;
+
   // get joystick input
-  if (mJoystick != 0) {
+  if (mJoystick != nullptr) {
     // axes
     int16_t x = SDL_JoystickGetAxis(mJoystick, 0);
     int16_t y = SDL_JoystickGetAxis(mJoystick, 1);
-    if (y < -3200)
-      inputArray->joyUp = true;
-    else
-      inputArray->joyUp = false;
-    if (y > 3200)
-      inputArray->joyDown = true;
-    else
-      inputArray->joyDown = false;
-    if (x > 3200)
-      inputArray->joyRight = true;
-    else
-      inputArray->joyRight = false;
-    if (x < -3200)
-      inputArray->joyLeft = true;
-    else
-      inputArray->joyLeft = false;
+    inputArray->joyUp = (y < -3200);
+    inputArray->joyDown = (y > 3200);
+    inputArray->joyRight = (x > 3200);
+    inputArray->joyLeft = (x < -3200);
     // button
     inputArray->joyButtonPressed = (bool)SDL_JoystickGetButton(mJoystick, 0);
   }
@@ -373,27 +393,40 @@ void CSDLClass::readInputGame(InputArray *inputArray) {
 // display functions
 void CSDLClass::displayImage(uint32_t imgNum, SDL_Rect *srcRect, int16_t x,
                              int16_t y) {
-  if (imgNum >= mImgArray.mImagesCount)
+  if (imgNum >= mImgArray.mImagesCount || !mRenderer)
     return;
-  // Cytadela 2025: HD textures are pre-scaled at load time, so just blit
-  // directly
-  SDL_Rect destRect = {
-      x, y, static_cast<Uint16>(mImgArray.mImageDims[imgNum].width),
-      static_cast<Uint16>(mImgArray.mImageDims[imgNum].height)};
-  SDL_BlitSurface(mImgArray.mImageSurface[imgNum], srcRect, mScreen, &destRect);
+
+  // SDL2: Convert surface to texture and render
+  SDL_Texture *texture =
+      SDL_CreateTextureFromSurface(mRenderer, mImgArray.mImageSurface[imgNum]);
+  if (!texture)
+    return;
+
+  SDL_Rect destRect = {x, y,
+                       static_cast<int>(mImgArray.mImageDims[imgNum].width),
+                       static_cast<int>(mImgArray.mImageDims[imgNum].height)};
+  SDL_RenderCopy(mRenderer, texture, srcRect, &destRect);
+  SDL_DestroyTexture(texture);
 }
 
 void CSDLClass::displayText(uint32_t imgNum, const char *text, int16_t x,
                             int16_t y) {
-  if (imgNum >= mImgArray.mImagesCount)
+  if (imgNum >= mImgArray.mImagesCount || !mRenderer)
     return;
-  // Cytadela 2025: HD textures are pre-scaled at load time
+
+  // SDL2: Convert surface to texture
+  SDL_Texture *texture =
+      SDL_CreateTextureFromSurface(mRenderer, mImgArray.mImageSurface[imgNum]);
+  if (!texture)
+    return;
+
   uint16_t width = mImgArray.mImageDims[imgNum].width / 16;
   uint16_t height = mImgArray.mImageDims[imgNum].height / 16;
   SDL_Rect srcRect = {0, 0, width, height};
   SDL_Rect destRect = {x, y, width, height};
   uint32_t textLen = strlen(text);
   int32_t newLinesCount = 0;
+
   for (uint32_t i = 0; i < textLen; ++i) {
     uint8_t c = text[i];
     // if new line
@@ -407,50 +440,55 @@ void CSDLClass::displayText(uint32_t imgNum, const char *text, int16_t x,
     uint16_t yOffs = c / 16;
     srcRect.x = xOffs * width;
     srcRect.y = yOffs * height;
-    // we must modify the destRect.y every time before blitting because
-    // SDL_BlitSurface() saves the final blit rectangle (after clipping)
-    // in destRect, so if the Y coord was, for example, negative (text was
-    // scrolled above the upper boundary of the screen) it has been changed
-    // to 0 and the next drawn characters would not have been scrolled up
     destRect.y = y + newLinesCount * (height * 3 / 2);
+    destRect.w = width;
+    destRect.h = height;
     // blit the character image to the screen
-    SDL_BlitSurface(mImgArray.mImageSurface[imgNum], &srcRect, mScreen,
-                    &destRect);
+    SDL_RenderCopy(mRenderer, texture, &srcRect, &destRect);
     destRect.x += width;
+  }
+  SDL_DestroyTexture(texture);
+}
+
+void CSDLClass::blackScreen() {
+  if (mRenderer) {
+    SDL_SetRenderDrawColor(mRenderer, 0, 0, 0, 255);
+    SDL_RenderClear(mRenderer);
   }
 }
 
-void CSDLClass::blackScreen() { SDL_FillRect(mScreen, 0, 0); }
+void CSDLClass::drawFrame() {
+  // SDL2: Present renderer for 2D mode
+  if (mRenderer) {
+    SDL_RenderPresent(mRenderer);
+  }
+}
+
+void CSDLClass::swapBuffers() {
+  // SDL2: Swap OpenGL buffers
+  if (mWindow) {
+    SDL_GL_SwapWindow(mWindow);
+  }
+}
 
 int32_t CSDLClass::findFirstAvailableScreenSize(int32_t start) {
-  // NOTE: if the CSDLClass was initialized in spite of
-  // a failure to find at least one valid screen mode
-  // this function will return 'start' and will _not_
-  // report the lack of screen modes
+  // SDL2: All sizes are available, just cycle through
   int32_t i = start + 1;
-  for (; i < mScreenSizesCount; ++i) {
-    if (mScreenSizes[i].available)
-      break;
-  }
-  if (i < mScreenSizesCount)
-    return i;
-  for (i = 0; i < start; ++i) {
-    if (mScreenSizes[i].available)
-      break;
-  }
+  if (i >= mScreenSizesCount)
+    i = 0;
   return i;
 }
 
 // audio functions
 bool CSDLClass::loadMusic(const char *fileName) {
-  if (not mAudioAvailable)
+  if (!mAudioAvailable)
     return true;
 
-  if (mMusic != 0)
+  if (mMusic != nullptr)
     Mix_FreeMusic(mMusic);
 
   mMusic = Mix_LoadMUS(fileName);
-  if (mMusic == 0) {
+  if (mMusic == nullptr) {
     fprintf(stderr, "!Mix_LoadMUS(\"%s\"): %s\n", fileName, Mix_GetError());
     return false;
   }
@@ -458,23 +496,23 @@ bool CSDLClass::loadMusic(const char *fileName) {
 }
 
 void CSDLClass::freeMusic() {
-  if (not mAudioAvailable)
+  if (!mAudioAvailable)
     return;
-  if (mMusic != 0) {
+  if (mMusic != nullptr) {
     Mix_FreeMusic(mMusic);
-    mMusic = 0;
+    mMusic = nullptr;
   }
 }
 
 void CSDLClass::playMusic(int32_t loops) {
-  if (mAudioEnabled and mAudioAvailable and -1 == Mix_PlayMusic(mMusic, loops))
+  if (mAudioEnabled && mAudioAvailable && Mix_PlayMusic(mMusic, loops) == -1)
     fprintf(stderr, "!Mix_PlayMusic(): %s\n", Mix_GetError());
 }
 
 void CSDLClass::stopMusic() { Mix_HaltMusic(); }
 
 int32_t CSDLClass::loadSound(const char *fileName) {
-  if (not mAudioAvailable)
+  if (!mAudioAvailable)
     return CSDL_AUDIO_NOT_INITIALIZED;
 
   if (mLoadedSoundsCount == MAX_SOUNDS_COUNT) {
@@ -482,7 +520,7 @@ int32_t CSDLClass::loadSound(const char *fileName) {
     return CSDL_LOAD_SOUND_FAILED;
   }
   mSounds[mLoadedSoundsCount] = Mix_LoadWAV(fileName);
-  if (not mSounds[mLoadedSoundsCount]) {
+  if (!mSounds[mLoadedSoundsCount]) {
     fprintf(stderr, "!Mix_LoadWAV(\"%s\"): %s\n", fileName, Mix_GetError());
     return CSDL_LOAD_SOUND_FAILED;
   }
@@ -499,26 +537,26 @@ void CSDLClass::freeSounds() {
   // free sounds
   for (int32_t i = 0; i < mLoadedSoundsCount; ++i) {
     Mix_FreeChunk(mSounds[i]);
-    mSounds[i] = 0;
+    mSounds[i] = nullptr;
   }
   mLoadedSoundsCount = 0;
 }
 
 void CSDLClass::playSoundFadeIn(int32_t sound, int32_t channel, int32_t loops,
                                 int32_t fadeInTime) {
-  if (sound < 0 or not mAudioAvailable or not mAudioEnabled)
+  if (sound < 0 || !mAudioAvailable || !mAudioEnabled)
     return;
   Mix_Volume(sound, 128);
-  if (-1 == Mix_FadeInChannel(channel, mSounds[sound], loops, fadeInTime))
+  if (Mix_FadeInChannel(channel, mSounds[sound], loops, fadeInTime) == -1)
     fprintf(stderr, "!Mix_FadeInChannel(): %s\n", Mix_GetError());
 }
 
 void CSDLClass::playSound(int32_t sound, int32_t channel, int32_t volume,
                           int32_t loops) {
-  if (sound < 0 or not mAudioAvailable or not mAudioEnabled)
+  if (sound < 0 || !mAudioAvailable || !mAudioEnabled)
     return;
   Mix_Volume(channel, volume);
-  if (-1 == Mix_PlayChannel(channel, mSounds[sound], loops))
+  if (Mix_PlayChannel(channel, mSounds[sound], loops) == -1)
     fprintf(stderr, "!Mix_PlayChannel(): %s\n", Mix_GetError());
 }
 
@@ -537,7 +575,7 @@ bool CSDLClass::isAudioEnabled() { return mAudioEnabled; }
 void CSDLClass::setAudioEnabled(bool enabled) {
   // if we are disabling the audio, then we have to stop all sounds and the
   // music
-  if (not enabled) {
+  if (!enabled) {
     Mix_HaltChannel(-1);
     Mix_HaltMusic();
   }
@@ -545,13 +583,18 @@ void CSDLClass::setAudioEnabled(bool enabled) {
 }
 
 bool CSDLClass::playVideo(const char *fileName, bool offOnFinish, bool audio) {
-  return play(fileName, mScreen, offOnFinish, audio);
+  // Cytadela 2025: SDL2 - use window-based video playback
+  if (!mWindow) {
+    fprintf(stderr, "ERROR: playVideo called but no window available\n");
+    return false;
+  }
+  return play(fileName, mWindow, offOnFinish, audio);
 }
 
 void CImagesArray::free() {
   if (mImageDims) {
     delete[] mImageDims;
-    mImageDims = 0;
+    mImageDims = nullptr;
   }
 
   if (mImageSurface) {
@@ -560,7 +603,7 @@ void CImagesArray::free() {
         SDL_FreeSurface(mImageSurface[i]);
     }
     delete[] mImageSurface;
-    mImageSurface = 0;
+    mImageSurface = nullptr;
   }
   mImagesCount = 0;
 }
@@ -569,13 +612,13 @@ bool CImagesArray::loadImg(const char *farFileName, const char *imgFileName,
                            uint32_t &imgNum) {
   // create new arrays
   SDL_Surface **tmpSurf = new SDL_Surface *[mImagesCount + 1];
-  if (tmpSurf == 0) {
+  if (tmpSurf == nullptr) {
     fprintf(stderr, "CImagesArray::loadImg(%s, %s): !pTmpSurf\n", farFileName,
             imgFileName);
     return false;
   }
   ImgDims *tmpDims = new ImgDims[mImagesCount + 1];
-  if (tmpDims == 0) {
+  if (tmpDims == nullptr) {
     delete[] tmpSurf;
     fprintf(stderr, "CImagesArray::loadImg(%s, %s): !pTmpDims\n", farFileName,
             imgFileName);
@@ -591,7 +634,7 @@ bool CImagesArray::loadImg(const char *farFileName, const char *imgFileName,
   // read image data
   uint8_t *data =
       farReadImgData(farFileName, imgFileName, tmpDims[mImagesCount]);
-  if (data == 0) {
+  if (data == nullptr) {
     delete[] tmpDims;
     delete[] tmpSurf;
     fprintf(stderr, "CImagesArray::loadImg(): !farReadImgData(%s, %s)\n",
@@ -622,10 +665,10 @@ bool CImagesArray::loadImg(const char *farFileName, const char *imgFileName,
     aMask = 0xFF000000;
 #endif
 
-  // create the surface (in video memory - SDL_HWSURFACE)
-  SDL_Surface *fullSurf = SDL_CreateRGBSurface(SDL_HWSURFACE, w, h, bpp, rMask,
-                                               gMask, bMask, aMask);
-  if (fullSurf == 0) {
+  // SDL2: Create RGB surface (SDL_HWSURFACE flag removed, not needed in SDL2)
+  SDL_Surface *fullSurf =
+      SDL_CreateRGBSurface(0, w, h, bpp, rMask, gMask, bMask, aMask);
+  if (fullSurf == nullptr) {
     delete[] tmpDims;
     delete[] tmpSurf;
     delete[] data;
@@ -644,22 +687,20 @@ bool CImagesArray::loadImg(const char *farFileName, const char *imgFileName,
   delete[] data;
 
   // Cytadela 2025: HD texture load-time scaling
-  // Detect if texture is 8x larger than expected (HD upscaled) and scale down
-  // For 8x upscaling: 640x480 -> 5120x3840, so detect w>2000 || h>1600
   bool isHDTexture = (w > 2000 || h > 1600);
   if (isHDTexture) {
     uint32_t scaledW = w / 8;
     uint32_t scaledH = h / 8;
 
     // Create a scaled-down surface
-    SDL_Surface *scaledSurf = SDL_CreateRGBSurface(
-        SDL_HWSURFACE, scaledW, scaledH, bpp, rMask, gMask, bMask, aMask);
+    SDL_Surface *scaledSurf = SDL_CreateRGBSurface(0, scaledW, scaledH, bpp,
+                                                   rMask, gMask, bMask, aMask);
     if (scaledSurf) {
-      // Scale the HD texture down to original size
-      SDL_Rect srcRect = {0, 0, static_cast<Uint16>(w), static_cast<Uint16>(h)};
-      SDL_Rect dstRect = {0, 0, static_cast<Uint16>(scaledW),
-                          static_cast<Uint16>(scaledH)};
-      SDL_SoftStretch(fullSurf, &srcRect, scaledSurf, &dstRect);
+      // SDL2: Use SDL_BlitScaled instead of SDL_SoftStretch
+      SDL_Rect srcRect = {0, 0, static_cast<int>(w), static_cast<int>(h)};
+      SDL_Rect dstRect = {0, 0, static_cast<int>(scaledW),
+                          static_cast<int>(scaledH)};
+      SDL_BlitScaled(fullSurf, &srcRect, scaledSurf, &dstRect);
 
       // Free the full-size surface, use the scaled one
       SDL_FreeSurface(fullSurf);
@@ -691,5 +732,5 @@ bool CImagesArray::loadImg(const char *farFileName, const char *imgFileName,
 const ImgDims *CImagesArray::getImageDimensions(uint32_t imageNum) {
   if (imageNum < mImagesCount)
     return &mImageDims[imageNum];
-  return 0;
+  return nullptr;
 }

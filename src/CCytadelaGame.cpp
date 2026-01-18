@@ -1129,7 +1129,7 @@ PauseMenuResult CCytadelaGame::showPauseMenu() {
     mSDL->swapBuffers();
 
     // Handle input
-    SDLKey key = mSDL->readInputMenu();
+    SDL_Keycode key = mSDL->readInputMenu();
     int sel = mOGL->osd.getPauseMenuSelection();
 
     if (key != SDLK_UNKNOWN) {
@@ -1378,12 +1378,13 @@ bool CCytadelaGame::processInput() {
       mPlayerText[j] = mPlayerText[j + 1];
   }
 
-  // actualize action map
-  uint8_t *keyMap = inputArray.keyMap;
+  // SDL2: Use keyState (from SDL_GetKeyboardState) instead of keyMap
+  const Uint8 *keyState = inputArray.keyState;
 
   // if level map on display
   if (mMap) {
-    if (keyMap[SDLK_RCTRL] or inputArray.lmb or inputArray.joyButtonPressed)
+    if (keyState[SDL_SCANCODE_RCTRL] or inputArray.lmb or
+        inputArray.joyButtonPressed)
       mMap = false;
     for (uint32_t i = 0; i < 5; ++i) {
       if (inputArray.status[i] and inputArray.key[i] == SDLK_TAB) {
@@ -1413,40 +1414,44 @@ bool CCytadelaGame::processInput() {
   }
 
   // fire - remapped to Right Control + Left Mouse Button
-  if (keyMap[SDLK_RCTRL] or inputArray.lmb or inputArray.joyButtonPressed)
+  if (keyState[SDL_SCANCODE_RCTRL] or inputArray.lmb or
+      inputArray.joyButtonPressed)
     mActionMap[ACT_FIRE] = true;
   else {
     mActionMap[ACT_FIRE] = false;
     mFireOnce = false;
   }
   // forward
-  if (keyMap[SDLK_UP] or keyMap[SDLK_KP8] or keyMap[SDLK_w] or inputArray.joyUp)
+  if (keyState[SDL_SCANCODE_UP] or keyState[SDL_SCANCODE_KP_8] or
+      keyState[SDL_SCANCODE_W] or inputArray.joyUp)
     mActionMap[ACT_FORWARD] = true;
   else
     mActionMap[ACT_FORWARD] = false;
   // backward
-  if (keyMap[SDLK_DOWN] or keyMap[SDLK_KP5] or keyMap[SDLK_s] or
-      inputArray.joyDown)
+  if (keyState[SDL_SCANCODE_DOWN] or keyState[SDL_SCANCODE_KP_5] or
+      keyState[SDL_SCANCODE_S] or inputArray.joyDown)
     mActionMap[ACT_BACKWARD] = true;
   else
     mActionMap[ACT_BACKWARD] = false;
   // turn left
-  if (keyMap[SDLK_LEFT] or keyMap[SDLK_KP7] or inputArray.joyLeft)
+  if (keyState[SDL_SCANCODE_LEFT] or keyState[SDL_SCANCODE_KP_7] or
+      inputArray.joyLeft)
     mActionMap[ACT_TURN_LEFT] = true;
   else
     mActionMap[ACT_TURN_LEFT] = false;
   // turn right
-  if (keyMap[SDLK_RIGHT] or keyMap[SDLK_KP9] or inputArray.joyRight)
+  if (keyState[SDL_SCANCODE_RIGHT] or keyState[SDL_SCANCODE_KP_9] or
+      inputArray.joyRight)
     mActionMap[ACT_TURN_RIGHT] = true;
   else
     mActionMap[ACT_TURN_RIGHT] = false;
   // strafe left
-  if (keyMap[SDLK_KP4] or keyMap[SDLK_a])
+  if (keyState[SDL_SCANCODE_KP_4] or keyState[SDL_SCANCODE_A])
     mActionMap[ACT_STRAFE_LEFT] = true;
   else
     mActionMap[ACT_STRAFE_LEFT] = false;
   // strafe right
-  if (keyMap[SDLK_KP6] or keyMap[SDLK_d])
+  if (keyState[SDL_SCANCODE_KP_6] or keyState[SDL_SCANCODE_D])
     mActionMap[ACT_STRAFE_RIGHT] = true;
   else
     mActionMap[ACT_STRAFE_RIGHT] = false;
@@ -1586,7 +1591,7 @@ void CCytadelaGame::doActions(Actions eAction) {
   }
 }
 
-void CCytadelaGame::handleInput(SDLKey key) {
+void CCytadelaGame::handleInput(SDL_Keycode key) {
   switch (key) {
   case SDLK_SPACE:
     mGameCtrl->useItem(mUsableItems[UIT_HAND]);

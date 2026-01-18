@@ -183,7 +183,7 @@ private:
   void processRotationAngle();
   bool isCode(const char *code);
   void doActions(Actions action);
-  void handleInput(SDLKey key);
+  void handleInput(SDL_Keycode key);
   void takeWeapon(Weapon *weapon);
   void takeCard(Card *card);
   void takeAmmo(Ammo *ammo);

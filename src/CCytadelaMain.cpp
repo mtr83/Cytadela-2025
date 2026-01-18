@@ -317,7 +317,7 @@ AfterCheck:
 
   if (not versionOK) {
     mSDL->drawFrame();
-    SDLKey key;
+    SDL_Keycode key;
     while (true) {
       key = mSDL->readInputMenu();
       if (key == SDLK_RETURN or key == SDLK_ESCAPE)
@@ -393,7 +393,7 @@ AfterCheck:
   }
 
   fprintf(stdout, "Entering the config menu main loop...\n");
-  SDLKey key;
+  SDL_Keycode key;
   char localizationName[FILENAME_MAX];
   mSDL->clearEventQueue();
   while (true) {
@@ -716,7 +716,7 @@ bool CCytadelaMain::endLevel() {
   uint32_t imgNums[] = {imgNum, font, endCur, saveCur};
   mSDL->clearEventQueue();
   while (true) {
-    SDLKey key = mSDL->readInputMenu();
+    SDL_Keycode key = mSDL->readInputMenu();
     if (key == SDLK_ESCAPE) {
       mState.exitGame = true;
       break;
@@ -784,7 +784,7 @@ bool CCytadelaMain::saveScreen(uint32_t *imgNums) {
       mSDL->displayImage(imgNums[3], &srcRect, 192, 348);
     mSDL->drawFrame();
     // read input
-    SDLKey key = mSDL->readInputMenu();
+    SDL_Keycode key = mSDL->readInputMenu();
     switch (key) {
     case SDLK_UP: {
       if (num == 0)
@@ -898,7 +898,7 @@ bool CCytadelaMain::chooseComplex() {
     mSDL->displayText(fontImg, text, 344, 426);
     mSDL->drawFrame();
     // read input
-    SDLKey key = mSDL->readInputMenu();
+    SDL_Keycode key = mSDL->readInputMenu();
     switch (key) {
     case SDLK_DOWN:
     case SDLK_LEFT: {

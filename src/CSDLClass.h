@@ -25,8 +25,8 @@
 
 // Cytadela 2025: SDL2 Migration
 #include "farread.h"
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_mixer.h>
+#include <SDL.h>
+#include <SDL_mixer.h>
 
 #define CSDL_DEFAULT_SCREEN_W 640
 #define CSDL_DEFAULT_SCREEN_H 480
