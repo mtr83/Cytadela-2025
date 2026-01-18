@@ -809,15 +809,8 @@ void CCytadelaMenu::updateMenuScreen() {
   if (mMenu != MENU_INFO) {
     // Cytadela 2025: Use OpenGL or SDL rendering based on mode
     if (mUseOpenGL && mOGL) {
-      // OpenGL rendering path
-      mOGL->beginMenu2D(640, 480);
-      drawImageGL(MIMG_MAIN, 0, 0);
-      for (uint32_t i = 0; i < 6; ++i) {
-        drawTextGL(MIMG_FONT, mMenuTexts[mMenu][i],
-                   210 + mMenuTextsXOffs[mMenu][i], 164 + i * 30);
-      }
-      // Don't call endMenu2D yet - animateCursor will do that after drawing
-      // cursor
+      // OpenGL rendering path - animateCursor() handles full frame rendering
+      // (OpenGL requires redrawing everything each frame, so we do it there)
     } else {
       // SDL rendering path (original)
       mSDL->displayImage(mMenuImage[MIMG_MAIN], 0, 0, 0);
@@ -847,11 +840,36 @@ void CCytadelaMenu::animateCursor() {
 
   // Cytadela 2025: Use OpenGL or SDL rendering based on mode
   if (mUseOpenGL && mOGL) {
-    // OpenGL rendering path - draw cursor and finish the frame
+    // OpenGL rendering path - need to redraw everything each frame
+    const int32_t *screenSize = mConfig->getScreenSize();
+    fprintf(stderr, "animateCursor: OpenGL mode, screen=%dx%d, mMenu=%d\n",
+            screenSize[0], screenSize[1], mMenu);
+    fprintf(stderr, "  GL textures: main=%u, font=%u, cursor=%u\n",
+            mGLTextures[MIMG_MAIN], mGLTextures[MIMG_FONT],
+            mGLTextures[MIMG_CURSOR]);
+
+    mOGL->beginMenu2D(screenSize[0], screenSize[1]);
+
+    // Draw menu background
+    fprintf(stderr, "  Drawing background...\n");
+    drawImageGL(MIMG_MAIN, 0, 0);
+
+    // Draw menu text
+    fprintf(stderr, "  Drawing text...\n");
+    for (uint32_t i = 0; i < 6; ++i) {
+      drawTextGL(MIMG_FONT, mMenuTexts[mMenu][i],
+                 210 + mMenuTextsXOffs[mMenu][i], 164 + i * 30);
+    }
+
+    // Draw cursor
+    fprintf(stderr, "  Drawing cursor...\n");
     drawImageRectGL(MIMG_CURSOR, 0, mCursorFrame * 16, 288, 16, 184,
                     168 + (mSelItem) * 30);
+
+    fprintf(stderr, "  Calling endMenu2D and swapBuffers...\n");
     mOGL->endMenu2D();
-    mOGL->swapBuffers();
+    mSDL->swapBuffers();
+    fprintf(stderr, "  Frame complete.\n");
   } else {
     // SDL rendering path (original)
     SDL_Rect srcRect = {0, static_cast<Sint16>(mCursorFrame * 16), 288, 16};
@@ -917,6 +935,20 @@ void CCytadelaMenu::displayInfo() {
 // ============================================================================
 
 void CCytadelaMenu::setOpenGLMode(COGLClass *ogl) {
+  // WORKAROUND: On macOS, OpenGL 2D rendering through Apple Metal doesn't work
+  // correctly (blank screen issues with both immediate mode and vertex arrays).
+  // Force SDL software rendering for menus on macOS until this is resolved.
+#ifdef __APPLE__
+  fprintf(stderr, "setOpenGLMode: macOS detected - using SDL software "
+                  "rendering for menus\n");
+  if (mUseOpenGL) {
+    freeMenuTexturesGL();
+    mOGL = nullptr;
+    mUseOpenGL = false;
+  }
+  return;
+#endif
+
   if (ogl && !mUseOpenGL) {
     // Switching to OpenGL mode
     mOGL = ogl;
@@ -940,22 +972,20 @@ bool CCytadelaMenu::loadMenuTexturesGL() {
           "loadMenuTexturesGL: Loading menu textures for OpenGL mode\n");
 
   // Load each menu image as an OpenGL texture
+  // NOTE: We use standard (non-HD) textures for the menu because HD textures
+  // (5120x3840) are too large and fail to upload with GL_INVALID_OPERATION.
   const char *imageNames[] = {"menu.tga", "info.tga", "menucur.tga",
                               "menufont.tga", "infofont.tga"};
-  const char *farPaths[] = {"tex/Menu.far", "tex/Menu.far", "tex/Menu.far",
-                            nullptr, "tex/Menu.far"};
 
-  char hdPathBuf[256];
   for (int i = 0; i < MIMG_IMAGES_COUNT; ++i) {
     const char *farPath;
     char fontPath[FILENAME_MAX];
 
     if (i == MIMG_FONT) {
-      // Font uses localization-specific path
+      // Font uses localization-specific path (standard, not HD)
       sprintf(fontPath, "tex/fonts/%s.far",
               mLocalization->getCurrentLocalization());
-      farPath = CCytadelaConfig::instance()->getTexturePath(fontPath, hdPathBuf,
-                                                            sizeof(hdPathBuf));
+      farPath = fontPath;
       fprintf(stderr, "  Loading font from: %s\n", farPath);
       ImgDims dims;
       uint8_t *pixels = farReadImgData(farPath, "menufont.tga", dims);
@@ -971,8 +1001,8 @@ bool CCytadelaMenu::loadMenuTexturesGL() {
         fprintf(stderr, "    FAILED to load font texture!\n");
       }
     } else {
-      farPath = CCytadelaConfig::instance()->getTexturePath(
-          farPaths[i], hdPathBuf, sizeof(hdPathBuf));
+      // Use standard texture path (not HD)
+      farPath = "tex/Menu.far";
       fprintf(stderr, "  Loading %s from: %s\n", imageNames[i], farPath);
       ImgDims dims;
       uint8_t *pixels = farReadImgData(farPath, imageNames[i], dims);
@@ -1009,8 +1039,10 @@ void CCytadelaMenu::drawImageGL(uint32_t imgIdx, int16_t x, int16_t y) {
   if (!mOGL || imgIdx >= MIMG_IMAGES_COUNT || mGLTextures[imgIdx] == 0)
     return;
 
-  float w = static_cast<float>(mGLTexWidth[imgIdx]);
-  float h = static_cast<float>(mGLTexHeight[imgIdx]);
+  // Draw at 640x480 virtual coordinates (the menu's coordinate space)
+  // The texture will be scaled to fit
+  float w = 640.0f;
+  float h = 480.0f;
 
   mOGL->drawMenuQuad(mGLTextures[imgIdx], static_cast<float>(x),
                      static_cast<float>(y), w, h);
@@ -1025,12 +1057,26 @@ void CCytadelaMenu::drawImageRectGL(uint32_t imgIdx, int16_t srcX, int16_t srcY,
   float texW = static_cast<float>(mGLTexWidth[imgIdx]);
   float texH = static_cast<float>(mGLTexHeight[imgIdx]);
 
-  // Convert pixel coords to texture coords (0-1 range)
-  float u0 = static_cast<float>(srcX) / texW;
-  float v0 = static_cast<float>(srcY) / texH;
-  float u1 = static_cast<float>(srcW) / texW;
-  float v1 = static_cast<float>(srcH) / texH;
+  // The source coordinates are in "original" pixel space (e.g., 288x288 for
+  // cursor) We need to determine the scale factor from original to HD Original
+  // cursor texture was 288x288, HD is now 2304x2304 (8x scale) Calculate scale
+  // by checking if texture is larger than expected original
+  float scaleX = texW / 288.0f; // Cursor original width was 288
+  float scaleY = texH / 288.0f; // Cursor original height was 288
 
+  // Scale source coordinates to HD texture space
+  float hdSrcX = static_cast<float>(srcX) * scaleX;
+  float hdSrcY = static_cast<float>(srcY) * scaleY;
+  float hdSrcW = static_cast<float>(srcW) * scaleX;
+  float hdSrcH = static_cast<float>(srcH) * scaleY;
+
+  // Convert to texture coords (0-1 range)
+  float u0 = hdSrcX / texW;
+  float v0 = hdSrcY / texH;
+  float u1 = hdSrcW / texW;
+  float v1 = hdSrcH / texH;
+
+  // Display at original size in virtual coordinates (srcW x srcH)
   mOGL->drawMenuQuad(mGLTextures[imgIdx], static_cast<float>(x),
                      static_cast<float>(y), static_cast<float>(srcW),
                      static_cast<float>(srcH), u0, v0, u1, v1);
@@ -1041,10 +1087,11 @@ void CCytadelaMenu::drawTextGL(uint32_t fontIdx, const char *text, int16_t x,
   if (!mOGL || fontIdx >= MIMG_IMAGES_COUNT || mGLTextures[fontIdx] == 0)
     return;
 
-  float texW = static_cast<float>(mGLTexWidth[fontIdx]);
-  float texH = static_cast<float>(mGLTexHeight[fontIdx]);
-  float charW = texW / 16.0f;
-  float charH = texH / 16.0f;
+  // Character size in virtual coordinates (original menu was 640x480 with 16x16
+  // chars) The font texture is a 16x16 grid of characters, regardless of
+  // texture resolution
+  float charW = 16.0f; // Fixed character width for 640x480 virtual space
+  float charH = 16.0f; // Fixed character height
 
   float curX = static_cast<float>(x);
   float curY = static_cast<float>(y);

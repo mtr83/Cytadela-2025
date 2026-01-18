@@ -103,6 +103,10 @@ private:
   void deleteFXTextures();
   bool mPause;
 
+  // Cytadela 2025: Pause menu state
+  bool mShowPauseMenu;
+  int mPauseMenuSelection;
+
 public:
   COSDClass();
   void init(GLsizei width, GLsizei height);
@@ -125,6 +129,22 @@ public:
   void drawBlood();
   void freeBlood();
   void setPause(bool pause) { mPause = pause; }
+
+  // Cytadela 2025: Pause menu control (4 options: Resume, Load, Save, Quit)
+  void showPauseMenu(bool show) { mShowPauseMenu = show; }
+  void setPauseMenuSelection(int sel) { mPauseMenuSelection = sel; }
+  int getPauseMenuSelection() const { return mPauseMenuSelection; }
+  bool isPauseMenuVisible() const { return mShowPauseMenu; }
+  void setPauseMenuStrings(const char *resume, const char *load,
+                           const char *save, const char *quit);
+  void drawPauseMenu(); // Draw pause menu overlay
+
+private:
+  // Localized pause menu strings (4 options)
+  const char *mPauseStrResume;
+  const char *mPauseStrLoad;
+  const char *mPauseStrSave;
+  const char *mPauseStrQuit;
 };
 
 class COGLClass {
@@ -154,6 +174,8 @@ public:
 
   bool initOGL(GLsizei width, GLsizei height);
   void freeOGL();
+  void clearMeshLists(); // Cytadela 2025: Clear mesh pointers without freeing
+                         // textures
 
   bool setGOManager(GameObjectsManager *objects);
 
@@ -177,6 +199,17 @@ public:
                          uint32_t bpp);
   void freeMenuTexture(GLuint texture);
   void swapBuffers();
+
+  // Cytadela 2025: Overlay menu rendering (uses same approach as OSD)
+  void beginOverlay2D(); // Like OSD enable2D but for full screen menu overlay
+  void endOverlay2D();   // Restore 3D state
+  void drawOverlayQuad(float x, float y, float w, float h, float r, float g,
+                       float b, float a); // Draw colored quad
+  void drawOverlayTexturedQuad(GLuint texture, float x, float y, float w,
+                               float h, float srcX, float srcY, float srcW,
+                               float srcH);
+  GLsizei getScreenWidth() const { return osd.mScreenW; }
+  GLsizei getScreenHeight() const { return osd.mScreenH; }
 };
 
 bool checkGLExtension(const char *extname, const GLubyte *extlist);

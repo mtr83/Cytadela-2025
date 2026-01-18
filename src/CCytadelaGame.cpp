@@ -24,7 +24,9 @@
 */
 
 #include "CCytadelaGame.h"
+#include "CytadelaSaveFile.h" // Cytadela 2025: For EnemySaveState
 #include "cmf/CMFile.h"
+#include "cmf/Enemy.h" // Cytadela 2025: For Enemy class
 #include <exception>
 #include <iostream>
 #include <math.h>
@@ -72,7 +74,9 @@ bool CCytadelaGame::initGame(COGLClass *ogl, GameState *state,
   mBomb = state->bomb;
   mDifficult = state->difficult;
   mPause = false;
-  mPausedToMenu = false;      // Cytadela 2025: Not paused to menu initially
+  mPausedToMenu = false; // Cytadela 2025: Not paused to menu initially
+  // NOTE: Do NOT clear mSavedPosition here - it may have been set for load
+  // It will be used (if valid) and cleared in runGame()
   mGameObjectsLoaded = false; // Cytadela 2025: Level not loaded yet
   mFireOnce = false;
   mMap = false;
@@ -458,16 +462,25 @@ bool CCytadelaGame::runGame(const char *szLevel, GameState *state) {
   mX = point.x;
   mZ = point.z;
   // initial direction
-  if (not file.readInitialDirection(point)) {
+  Point3Dg direction;
+  if (not file.readInitialDirection(direction)) {
     fprintf(stderr,
             "CCytadelaGame::runGame(): !CMFile::readInitialDirection()\n");
     mLastErrorDesc = "ERROR: COULD NOT LOAD A LEVEL MAP!";
     file.close();
     return false;
   }
-  mRotY = point.y;
-  processRotationAngle();
+  mRotY = direction.y;
   file.close();
+
+  // Cytadela 2025: Override with saved position if available (from load game)
+  if (mSavedPosition.isValid) {
+    mX = mSavedPosition.x;
+    mZ = mSavedPosition.z;
+    mRotY = mSavedPosition.rotation;
+    mSavedPosition.isValid = false; // Use once, then clear
+  }
+  processRotationAngle();
 
   // create game control interface
   mGameCtrl = createGameCtrlInterface();
@@ -507,6 +520,42 @@ bool CCytadelaGame::runGame(const char *szLevel, GameState *state) {
   }
 
   initUserInterface();
+
+  // Cytadela 2025: Apply saved weapon if loading from a save game
+  if (state->currentWeapon != 0) { // 0 = UIT_HAND (default)
+    setCurrentWeapon(state->currentWeapon);
+  }
+
+  // Cytadela 2025: Apply saved enemy states (dead enemies, corpses)
+  if (mSavedEnemyStates.isValid) {
+    for (uint16_t i = 0; i < mSavedEnemyStates.count && i < 64; ++i) {
+      SavedEnemyData &state = mSavedEnemyStates.enemies[i];
+
+      GameObject *obj = mGameObjects.findGameObject(state.uid);
+      if (obj && obj->getType() == GOTYPE_SPRITE) {
+        GOSprite *sprite = static_cast<GOSprite *>(obj);
+        if (sprite->getSubType() == GOTYPE_ENEMY) {
+          Enemy *enemy = static_cast<Enemy *>(sprite);
+
+          // Restore HP
+          enemy->setHP(state.hp);
+
+          // If enemy was dead, call die() to show corpse
+          if (state.isDead) {
+            enemy->die();
+
+            // Restore corpse position
+            Mesh3Dg *mesh = enemy->getMesh();
+            if (mesh) {
+              mesh->translation.r4c1 = state.posX;
+              mesh->translation.r4c3 = state.posZ;
+            }
+          }
+        }
+      }
+    }
+    mSavedEnemyStates.isValid = false; // Use once, then clear
+  }
 
   // beer related variables
   uint32_t beerFrameTime = 0;
@@ -740,14 +789,13 @@ bool CCytadelaGame::resumeGame(GameState *state) {
 #endif
 
   // Re-enter main game loop (same as in runGame)
-  fprintf(stderr, "DEBUG resumeGame: entering while loop\n");
   while (true) {
     curTime = mSDL->getTicks();
     mDiff = curTime - mLastTime;
     if (mDiff == 0)
       continue;
     mLastTime = curTime;
-    fprintf(stderr, "DEBUG resumeGame: loop iteration, mDiff=%u\n", mDiff);
+
     if (mEnergy < 10) {
       lowEnergySoundDelay -= mDiff;
       if (lowEnergySoundDelay <= 0) {
@@ -767,10 +815,8 @@ bool CCytadelaGame::resumeGame(GameState *state) {
 #endif
     if (mDiff > 100)
       mDiff = 100;
-    fprintf(stderr, "DEBUG resumeGame: about to call processInput\n");
     if (not processInput())
       break;
-    fprintf(stderr, "DEBUG resumeGame: processInput returned true\n");
     if (mPause) {
       int32_t pauseTime = curTime - mPauseStartTime;
       if (pauseTime > 10000) {
@@ -789,7 +835,7 @@ bool CCytadelaGame::resumeGame(GameState *state) {
       continue;
     }
     mTotalTime += mDiff;
-    fprintf(stderr, "DEBUG resumeGame: about to access mGameCtrl->mExhaust\n");
+
     if (not mPotion)
       mWalkSpeed = mStandardWalkSpeed * (1.0f - mGameCtrl->mExhaust / 2.27f);
     else {
@@ -1042,52 +1088,96 @@ bool CCytadelaGame::decEnergy(uint16_t energy) {
   return true;
 }
 
-// Cytadela 2025: In-game pause menu with Resume option
-// Note: Cannot return to main menu and preserve game state due to local
-// GameObjectsManager in runGame(). Second ESC will quit game entirely.
-bool CCytadelaGame::showPauseMenu() {
-  // Display pause message
-  mOGL->osd.addText(mLocInterface->getText(LOC_GAME_PAUSED));
+// Cytadela 2025: In-game pause menu rendered as part of OSD
+// Uses the exact same rendering pipeline as the HUD which works on Apple Metal
+PauseMenuResult CCytadelaGame::showPauseMenu() {
+  fprintf(stderr, "[PAUSE] showPauseMenu() ENTER\n");
 
-  // Let the text scroll in for a moment before pausing
-  uint32_t scrollStartTime = mSDL->getTicks();
-  while (mSDL->getTicks() - scrollStartTime < 500) {
-    uint32_t curTime = mSDL->getTicks();
-    uint32_t diff = curTime - mLastTime;
-    mLastTime = curTime;
+  // Set localized pause menu strings (4 options: Resume, Load, Save, Quit)
+  mOGL->osd.setPauseMenuStrings(mLocInterface->getText(LOC_MENU_RESUME),
+                                mLocInterface->getText(LOC_MENU_LOAD_GAME),
+                                mLocInterface->getText(LOC_MENU_SAVE_GAME),
+                                mLocInterface->getText(LOC_MENU_END_GAME));
 
-    mOGL->renderFrame();
-    mOGL->osd.draw(mSin, mCos, diff);
-    mSDL->swapBuffers();
-    mSDL->delay(16); // ~60fps
-  }
-
-  // Now pause the OSD (stops text scrolling animation)
+  // Enable the OSD pause menu
+  mOGL->osd.showPauseMenu(true);
+  mOGL->osd.setPauseMenuSelection(0);
   mOGL->osd.setPause(true);
+
+  // Aggressively clear input to prevent ESC that opened the menu from closing
+  // it
+  fprintf(stderr, "[PAUSE] Clearing event queue (4x with delays)\n");
   mSDL->clearEventQueue();
+  mSDL->delay(100);
+  mSDL->clearEventQueue();
+  mSDL->delay(100);
+  mSDL->clearEventQueue();
+  mSDL->delay(100);
+  mSDL->clearEventQueue();
+  // Reset mouse/joystick input timers so held buttons don't trigger RETURN
+  mSDL->delayInput();
+  fprintf(stderr,
+          "[PAUSE] Event queue cleared, delayInput() called, entering loop\n");
+
+  const int numOptions = 4;
+  int loopCount = 0;
 
   while (true) {
-    // Render the current frame with pause text visible
+    // Render the game frame and OSD (which now includes the pause menu)
     mOGL->renderFrame();
-    mOGL->osd.draw(mSin, mCos, 16); // Small diff to keep OSD rendered
+    mOGL->osd.draw(mSin, mCos, 0);
     mSDL->swapBuffers();
 
+    // Handle input
     SDLKey key = mSDL->readInputMenu();
-    if (key == SDLK_ESCAPE) {
-      // Cytadela 2025: Second ESC = return to main menu (state is preserved
-      // now)
-      mPausedToMenu = true; // Signal to main loop that we're pausing to menu
-      mOGL->osd.setPause(false);
-      return false;
+    int sel = mOGL->osd.getPauseMenuSelection();
+
+    if (key != SDLK_UNKNOWN) {
+      fprintf(stderr, "[PAUSE] Loop %d: key=%d, sel=%d\n", loopCount, (int)key,
+              sel);
     }
-    if (key == SDLK_RETURN or key == SDLK_SPACE) {
-      // Resume game
+    loopCount++;
+
+    if (key == SDLK_UP) {
+      mOGL->osd.setPauseMenuSelection((sel - 1 + numOptions) % numOptions);
+    } else if (key == SDLK_DOWN) {
+      mOGL->osd.setPauseMenuSelection((sel + 1) % numOptions);
+    } else if (key == SDLK_RETURN || key == SDLK_SPACE) {
+      fprintf(stderr, "[PAUSE] RETURN/SPACE pressed, sel=%d\n", sel);
+      mOGL->osd.showPauseMenu(false);
+      mOGL->osd.setPause(false);
+
+      switch (sel) {
+      case 0: // Resume
+        fprintf(stderr, "[PAUSE] Returning PAUSE_RESUME\n");
+        mOGL->osd.addText(mLocInterface->getText(LOC_MENU_RESUME));
+        return PAUSE_RESUME;
+      case 1: // Load Game
+        fprintf(stderr, "[PAUSE] Returning PAUSE_LOAD_GAME\n");
+        mPausedToMenu = true;
+        mPauseMenuResult = PAUSE_LOAD_GAME;
+        return PAUSE_LOAD_GAME;
+      case 2: // Save Game
+        fprintf(stderr, "[PAUSE] Returning PAUSE_SAVE_GAME\n");
+        mPausedToMenu = true;
+        mPauseMenuResult = PAUSE_SAVE_GAME;
+        return PAUSE_SAVE_GAME;
+      case 3: // Quit Game
+        fprintf(stderr, "[PAUSE] Returning PAUSE_QUIT_GAME\n");
+        mPausedToMenu = true;
+        mPauseMenuResult = PAUSE_QUIT_GAME;
+        return PAUSE_QUIT_GAME;
+      }
+    } else if (key == SDLK_ESCAPE) {
+      fprintf(stderr, "[PAUSE] ESC pressed in menu - resuming\n");
+      // ESC always resumes game (same as selecting Resume)
+      mOGL->osd.showPauseMenu(false);
       mOGL->osd.setPause(false);
       mOGL->osd.addText(mLocInterface->getText(LOC_MENU_RESUME));
-      return true;
+      return PAUSE_RESUME;
     }
-    // Continue waiting for input
-    mSDL->delay(10);
+
+    mSDL->delay(16); // ~60fps
   }
 }
 
@@ -1099,8 +1189,12 @@ bool CCytadelaGame::processInput() {
   for (uint32_t i = 0; i < 5; ++i) {
     // Cytadela 2025: Show pause menu with Resume option when ESC is pressed
     if (inputArray.key[i] == SDLK_ESCAPE and not mMap) {
-      if (!showPauseMenu())
-        return false; // User chose to exit
+      PauseMenuResult result = showPauseMenu();
+      if (result != PAUSE_RESUME) {
+        // User chose something other than resume - exit game loop
+        // mPauseMenuResult is already set in showPauseMenu()
+        return false;
+      }
       // User chose to resume - continue game loop
       mLastTime =
           mSDL->getTicks(); // Reset timing to avoid big delta after pause
@@ -1698,5 +1792,112 @@ void CCytadelaGame::fadeOut() {
     mOGL->osd.draw(mSin, mCos, 0);
     mSDL->swapBuffers();
     pastTime = mSDL->getTicks() - time;
+  }
+}
+
+// Cytadela 2025: Position setters for save/load
+void CCytadelaGame::setSavedPosition(float x, float z, float rotation) {
+  mSavedPosition.x = x;
+  mSavedPosition.z = z;
+  mSavedPosition.rotation = rotation;
+  mSavedPosition.isValid = true;
+}
+
+void CCytadelaGame::clearSavedPosition() { mSavedPosition.isValid = false; }
+
+// Cytadela 2025: Current weapon getters/setters for save/load
+uint8_t CCytadelaGame::getCurrentWeapon() const {
+  if (mSelectedItem) {
+    return static_cast<uint8_t>(mSelectedItem->getType());
+  }
+  return 0; // UIT_HAND
+}
+
+void CCytadelaGame::setCurrentWeapon(uint8_t weaponType) {
+  UsableItemType type = static_cast<UsableItemType>(weaponType);
+  UsableItemsMap::iterator it = mUsableItems.find(type);
+  if (it != mUsableItems.end() && it->second != nullptr) {
+    mSelectedItem = it->second;
+    mOGL->osd.setImage(type, OSD_WEAPON);
+    drawAmmoCounter();
+  }
+}
+
+// Cytadela 2025: Save enemy states for mid-game saves
+void CCytadelaGame::saveEnemyStates(SaveStruct &save) {
+  save.enemyCount = 0;
+
+  for (GameObjectsMap::iterator it = mGameObjects.begin();
+       it != mGameObjects.end() && save.enemyCount < MAX_SAVED_ENEMIES; ++it) {
+    GameObject *obj = it->second;
+    if (obj && obj->getType() == GOTYPE_SPRITE) {
+      GOSprite *sprite = static_cast<GOSprite *>(obj);
+      if (sprite->getSubType() == GOTYPE_ENEMY) {
+        Enemy *enemy = static_cast<Enemy *>(sprite);
+        EnemySaveState &state = save.enemies[save.enemyCount];
+
+        state.uid = it->first; // Mesh3DgUID
+        state.hp = enemy->getHP();
+        state.isDead = !enemy->isAlive();
+
+        // Get position from mesh translation
+        Mesh3Dg *mesh = enemy->getMesh();
+        if (mesh) {
+          state.posX = mesh->translation.r4c1;
+          state.posZ = mesh->translation.r4c3;
+        } else {
+          Vector3Dg &pos = enemy->getPosition();
+          state.posX = pos.x;
+          state.posZ = pos.z;
+        }
+
+        save.enemyCount++;
+      }
+    }
+  }
+}
+
+// Cytadela 2025: Restore enemy states after loading
+void CCytadelaGame::restoreEnemyStates(const SaveStruct &save) {
+  for (uint16_t i = 0; i < save.enemyCount && i < MAX_SAVED_ENEMIES; ++i) {
+    const EnemySaveState &state = save.enemies[i];
+
+    // Find enemy by UID
+    GameObject *obj = mGameObjects.findGameObject(state.uid);
+    if (obj && obj->getType() == GOTYPE_SPRITE) {
+      GOSprite *sprite = static_cast<GOSprite *>(obj);
+      if (sprite->getSubType() == GOTYPE_ENEMY) {
+        Enemy *enemy = static_cast<Enemy *>(sprite);
+
+        // Restore HP
+        enemy->setHP(state.hp);
+
+        // If enemy was dead, call die() to show corpse
+        if (state.isDead) {
+          enemy->die();
+
+          // Restore corpse position
+          Mesh3Dg *mesh = enemy->getMesh();
+          if (mesh) {
+            mesh->translation.r4c1 = state.posX;
+            mesh->translation.r4c3 = state.posZ;
+          }
+        }
+      }
+    }
+  }
+}
+
+// Cytadela 2025: Store enemy states to be restored after level load in runGame
+void CCytadelaGame::setSavedEnemyStates(const SaveStruct &save) {
+  mSavedEnemyStates.count = save.enemyCount;
+  mSavedEnemyStates.isValid = (save.enemyCount > 0);
+
+  for (uint16_t i = 0; i < save.enemyCount && i < 64; ++i) {
+    mSavedEnemyStates.enemies[i].uid = save.enemies[i].uid;
+    mSavedEnemyStates.enemies[i].hp = save.enemies[i].hp;
+    mSavedEnemyStates.enemies[i].posX = save.enemies[i].posX;
+    mSavedEnemyStates.enemies[i].posZ = save.enemies[i].posZ;
+    mSavedEnemyStates.enemies[i].isDead = save.enemies[i].isDead;
   }
 }

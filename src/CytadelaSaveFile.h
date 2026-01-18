@@ -25,42 +25,60 @@
 #ifndef _CYTADELASAVEFILE_H_
 #define _CYTADELASAVEFILE_H_
 
-#include <stdint.h>
-#include <assert.h>
 #include "CytadelaDefinitions.h"
+#include <assert.h>
+#include <stdint.h>
+
+// Cytadela 2025: Maximum enemies per level for save state
+#define MAX_SAVED_ENEMIES 64
+
+// Cytadela 2025: Enemy state for save/load
+struct EnemySaveState {
+  uint32_t uid;     // Mesh3DgUID - unique identifier for enemy
+  int16_t hp;       // Current health (negative = dead)
+  float posX, posZ; // Position (for corpse placement)
+  bool isDead;      // Dead state flag
+};
 
 struct SaveStruct {
-	uint16_t      weapons;
-	uint16_t      ammo[NumberOfWeaponTypes];
-	uint16_t      energy;
-	uint16_t      cplxCounter;
-	uint8_t       level;
-	uint8_t       cplxStatus[NumberOfComplexes];
-	uint8_t       actualComplex;
-	uint8_t       bomb;
-	bool          difficult;
-	bool          visionNoise;
+  uint16_t weapons;
+  uint16_t ammo[NumberOfWeaponTypes];
+  uint16_t energy;
+  uint16_t cplxCounter;
+  uint8_t level;
+  uint8_t cplxStatus[NumberOfComplexes];
+  uint8_t actualComplex;
+  uint8_t bomb;
+  uint8_t currentWeapon; // Cytadela 2025: Currently selected weapon
+  bool difficult;
+  bool visionNoise;
+  // Cytadela 2025: Position data for mid-game saves
+  float posX;       // Player X coordinate
+  float posZ;       // Player Z coordinate
+  float rotation;   // Player rotation angle (mRotY)
+  bool hasPosition; // true if position data is valid
+  // Cytadela 2025: Enemy state data
+  uint16_t enemyCount;                       // Number of enemies saved
+  EnemySaveState enemies[MAX_SAVED_ENEMIES]; // Enemy states
 };
 
 class CytadelaSaveFile {
-	SaveStruct saveEntries[NumberOfSaves];
+  SaveStruct saveEntries[NumberOfSaves];
 
 public:
-	bool read(const char *sysDirPath);
-	bool write(const char *sysDirPath);
-	void reset();
+  bool read(const char *sysDirPath);
+  bool write(const char *sysDirPath);
+  void reset();
 
-	SaveStruct getSave(uint32_t entry)
-	{
-		assert(entry < NumberOfSaves);
-		return saveEntries[entry];
-	}
+  SaveStruct getSave(uint32_t entry) {
+    assert(entry < NumberOfSaves);
+    return saveEntries[entry];
+  }
 
-	void setSave(uint32_t entry, SaveStruct &save)
-	{
-		assert(entry < NumberOfSaves);
-		saveEntries[entry] = save;
-	}
+  void setSave(uint32_t entry, SaveStruct &save) {
+    assert(entry < NumberOfSaves);
+    saveEntries[entry] = save;
+  }
 };
 
 #endif

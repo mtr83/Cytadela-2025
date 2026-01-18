@@ -97,6 +97,21 @@ void Localization::setDefaultLocalization() {
   // Cytadela 2025: End game option for pause menu
   if (not mLocalizationAvailable[LOC_MENU_END_GAME])
     mLocalizedTexts[LOC_MENU_END_GAME] = "ZAKONCz";
+  // Cytadela 2025: Save game option for pause menu
+  if (not mLocalizationAvailable[LOC_MENU_SAVE_GAME])
+    mLocalizedTexts[LOC_MENU_SAVE_GAME] = "ZAPISZ GRe";
+  // Cytadela 2025: Load game option for pause menu
+  if (not mLocalizationAvailable[LOC_MENU_LOAD_GAME])
+    mLocalizedTexts[LOC_MENU_LOAD_GAME] = "WCZYTAJ GRe";
+  // Cytadela 2025: Game saved message
+  if (not mLocalizationAvailable[LOC_GAME_SAVED])
+    mLocalizedTexts[LOC_GAME_SAVED] = "ZAPIS UDANY";
+  // Cytadela 2025: Game loaded message
+  if (not mLocalizationAvailable[LOC_GAME_LOADED])
+    mLocalizedTexts[LOC_GAME_LOADED] = "GRA WCZYTANA";
+  // Cytadela 2025: Empty save slot message
+  if (not mLocalizationAvailable[LOC_SAVE_SLOT_EMPTY])
+    mLocalizedTexts[LOC_SAVE_SLOT_EMPTY] = "PUSTY SLOT";
   if (not mLocalizationAvailable[LOC_MENU_SPEED_SETTINGS])
     mLocalizedTexts[LOC_MENU_SPEED_SETTINGS] = "UST. SZYBKOsCI";
 

@@ -38,13 +38,26 @@ echo "[4/4] Copying HD textures..."
 HD_TEX_SRC="$PROJECT_DIR/data/tex_hd"
 HD_TEX_DST="$APP_BUNDLE/Contents/Resources/tex_hd"
 
-if [ -d "$HD_TEX_SRC" ] && [ "$(ls -A $HD_TEX_SRC/*.far 2>/dev/null)" ]; then
+if [ -d "$HD_TEX_SRC" ]; then
     mkdir -p "$HD_TEX_DST"
-    cp -f "$HD_TEX_SRC"/*.far "$HD_TEX_DST/"
-    echo "  Copied HD textures to app bundle:"
-    ls -la "$HD_TEX_DST"/*.far 2>/dev/null | awk '{print "    " $NF " (" $5 " bytes)"}'
+    # Copy all HD texture files (*.far) recursively
+    if [ "$(find "$HD_TEX_SRC" -name '*.far' 2>/dev/null | head -1)" ]; then
+        # Copy root-level .far files
+        cp -f "$HD_TEX_SRC"/*.far "$HD_TEX_DST/" 2>/dev/null || true
+        # Copy fonts subdirectory if it exists
+        if [ -d "$HD_TEX_SRC/fonts" ]; then
+            mkdir -p "$HD_TEX_DST/fonts"
+            cp -f "$HD_TEX_SRC/fonts"/*.far "$HD_TEX_DST/fonts/" 2>/dev/null || true
+            echo "  Copied HD fonts to app bundle"
+        fi
+        echo "  Copied HD textures to app bundle:"
+        find "$HD_TEX_DST" -name "*.far" -exec ls -lh {} \; 2>/dev/null | awk '{print "    " $NF " (" $5 ")"}'
+    else
+        echo "  No HD .far files found in $HD_TEX_SRC"
+        echo "  Generate them with: python3 tools/upscale_textures.py --archives Gfx.far Menu.far --scale 4 --local"
+    fi
 else
-    echo "  No HD textures found in $HD_TEX_SRC"
+    echo "  No HD textures directory found at $HD_TEX_SRC"
     echo "  Generate them with: python3 tools/upscale_textures.py --archives Gfx.far Menu.far --scale 4 --local"
 fi
 

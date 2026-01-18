@@ -48,6 +48,14 @@ typedef enum {
   ACT_NUM_ACTIONS
 } Actions;
 
+// Cytadela 2025: Pause menu result for save/load functionality
+typedef enum {
+  PAUSE_RESUME = 0,
+  PAUSE_SAVE_GAME,
+  PAUSE_LOAD_GAME,
+  PAUSE_QUIT_GAME
+} PauseMenuResult;
+
 enum GameStateWeaponsNums {
   GSWPN_HANDGUN = 0x0001,
   GSWPN_SHOTGUN = 0x0002,
@@ -74,9 +82,33 @@ struct GameState {
   uint16_t weapons;
   uint16_t killed;
   uint8_t bomb;
+  uint8_t currentWeapon; // Cytadela 2025: Currently selected weapon
+                         // (UsableItemType)
   bool difficult;
   bool exitGame;
   bool visionNoise;
+};
+
+// Cytadela 2025: Saved position for mid-game load
+struct SavedPosition {
+  float x = 0.0f;
+  float z = 0.0f;
+  float rotation = 0.0f;
+  bool isValid = false;
+};
+
+// Cytadela 2025: Saved enemy states for mid-game load
+struct SavedEnemyData {
+  uint32_t uid;
+  int16_t hp;
+  float posX, posZ;
+  bool isDead;
+};
+
+struct SavedEnemyStates {
+  uint16_t count = 0;
+  SavedEnemyData enemies[64]; // Match MAX_SAVED_ENEMIES
+  bool isValid = false;
 };
 
 class CCytadelaGame {
@@ -138,11 +170,16 @@ private:
 
   bool mPausedToMenu; // Cytadela 2025: True when paused to main menu (preserve
                       // state)
+  PauseMenuResult
+      mPauseMenuResult; // Cytadela 2025: Result of last pause menu action
+  SavedPosition mSavedPosition; // Cytadela 2025: Override position for load
+  SavedEnemyStates mSavedEnemyStates; // Cytadela 2025: Enemy states for load
 
   bool mActionMap[ACT_NUM_ACTIONS];
 
   bool processInput();
-  bool showPauseMenu(); // Cytadela 2025: In-game pause menu with Resume option
+  PauseMenuResult
+  showPauseMenu(); // Cytadela 2025: In-game pause menu with Resume option
   void processRotationAngle();
   bool isCode(const char *code);
   void doActions(Actions action);
@@ -176,7 +213,24 @@ public:
 
   // Cytadela 2025: Game state persistence for pause-to-menu
   bool isPausedToMenu() const { return mPausedToMenu; }
+  PauseMenuResult getPauseMenuResult() const { return mPauseMenuResult; }
   bool resumeGame(GameState *state); // Resume without reinitializing
+
+  // Cytadela 2025: Position getters/setters for save/load
+  float getPlayerX() const { return mX; }
+  float getPlayerZ() const { return mZ; }
+  float getPlayerRotation() const { return mRotY; }
+  void setSavedPosition(float x, float z, float rotation);
+  void clearSavedPosition();
+
+  // Cytadela 2025: Current weapon getters/setters for save/load
+  uint8_t getCurrentWeapon() const;
+  void setCurrentWeapon(uint8_t weaponType);
+
+  // Cytadela 2025: Enemy state saving for mid-game saves
+  void saveEnemyStates(struct SaveStruct &save);
+  void restoreEnemyStates(const struct SaveStruct &save);
+  void setSavedEnemyStates(const struct SaveStruct &save); // Store for runGame
 };
 
 #endif

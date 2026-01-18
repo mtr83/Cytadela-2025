@@ -216,6 +216,7 @@ SDLKey CSDLClass::readInputMenu() {
     case SDL_KEYDOWN: {
       switch (event.key.keysym.sym) {
       case SDLK_KP_ENTER:
+        fprintf(stderr, "[INPUT] Keyboard: KP_ENTER -> RETURN\n");
         return SDLK_RETURN;
       case SDLK_ESCAPE:
       case SDLK_RETURN:
@@ -224,6 +225,8 @@ SDLKey CSDLClass::readInputMenu() {
       case SDLK_DOWN:
       case SDLK_LEFT:
       case SDLK_RIGHT:
+        fprintf(stderr, "[INPUT] Keyboard: key=%d\n",
+                (int)event.key.keysym.sym);
         return event.key.keysym.sym;
       default:
         break;
@@ -257,15 +260,17 @@ SDLKey CSDLClass::readInputMenu() {
       break;
     }
   }
-  // get mouse input
-  if (SDL_GetMouseState(0, 0) & SDL_BUTTON(SDL_BUTTON_LEFT) or
-      SDL_GetMouseState(0, 0) & SDL_BUTTON(SDL_BUTTON_RIGHT)) {
-    if (time - mLastMouseInputTime < 250)
-      return SDLK_UNKNOWN;
-    mLastMouseInputTime = time;
-    return SDLK_RETURN;
-  } else // if mouse buttons are released we don't delay their next input
-    mLastMouseInputTime = time - 250;
+  // Cytadela 2025: DISABLED - SDL_GetMouseState returns false positives on
+  // macOS causing immediate menu exit. Use keyboard RETURN/SPACE instead. get
+  // mouse input if (SDL_GetMouseState(0, 0) & SDL_BUTTON(SDL_BUTTON_LEFT) or
+  //     SDL_GetMouseState(0, 0) & SDL_BUTTON(SDL_BUTTON_RIGHT)) {
+  //   if (time - mLastMouseInputTime < 250)
+  //     return SDLK_UNKNOWN;
+  //   mLastMouseInputTime = time;
+  //   fprintf(stderr, "[INPUT] Mouse button -> RETURN\n");
+  //   return SDLK_RETURN;
+  // } else // if mouse buttons are released we don't delay their next input
+  //   mLastMouseInputTime = time - 250;
   // get joystick input
   if (mJoystick != 0) {
     int16_t y = SDL_JoystickGetAxis(mJoystick, 1);
@@ -281,13 +286,19 @@ SDLKey CSDLClass::readInputMenu() {
       return SDLK_UNKNOWN;
     mLastJoyInputTime = time;
     // button
-    if (joyBtnPressed)
+    if (joyBtnPressed) {
+      fprintf(stderr, "[INPUT] Joystick button 0 -> RETURN\n");
       return SDLK_RETURN;
+    }
     // axes
-    if (y > 3200)
+    if (y > 3200) {
+      fprintf(stderr, "[INPUT] Joystick axis Y=%d -> DOWN\n", y);
       return SDLK_DOWN;
-    if (y < -3200)
+    }
+    if (y < -3200) {
+      fprintf(stderr, "[INPUT] Joystick axis Y=%d -> UP\n", y);
       return SDLK_UP;
+    }
   }
   return SDLK_UNKNOWN;
 }

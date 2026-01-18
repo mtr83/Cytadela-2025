@@ -214,6 +214,13 @@ void COGLClass::freeOGL() {
   mOpaqueMeshes.clear();
 }
 
+// Cytadela 2025: Clear mesh lists without freeing textures
+// Used when reloading game mid-play to prevent stale pointers
+void COGLClass::clearMeshLists() {
+  mTransparentMeshes.clear();
+  mOpaqueMeshes.clear();
+}
+
 void COGLClass::preDissolve(float r, float g, float b, DissolveType disType) {
   switch (disType) {
   case DT_FADEIN: {
@@ -661,10 +668,20 @@ COSDClass::COSDClass()
     : mImages(0), mImgsCount(0), mTextScrollSpeed(0.0f), mTextPosOffset(0.0f),
       mIncomingChars(0), mPlotterPosOffset(0.0f), mVisionNoise(false),
       mBloodTexNum(0), mMapTextureNum(0), mPosCursorTexNum(0), mMap(false),
-      mPause(false) {
+      mPause(false), mShowPauseMenu(false), mPauseMenuSelection(0),
+      mPauseStrResume("WZNOW"), mPauseStrLoad("WCZYTAJ GRe"),
+      mPauseStrSave("ZAPISZ GRe"), mPauseStrQuit("ZAKONCz") {
   memset(mNoiseTexNum, 0, sizeof(mNoiseTexNum));
   memset(mMapImage, 0, sizeof(mMapImage));
   memset(mBloodPixels, 0, sizeof(mBloodPixels));
+}
+
+void COSDClass::setPauseMenuStrings(const char *resume, const char *load,
+                                    const char *save, const char *quit) {
+  mPauseStrResume = resume ? resume : "WZNOW";
+  mPauseStrLoad = load ? load : "WCZYTAJ GRe";
+  mPauseStrSave = save ? save : "ZAPISZ GRe";
+  mPauseStrQuit = quit ? quit : "ZAKONCz";
 }
 
 void COSDClass::init(GLsizei width, GLsizei height) {
@@ -938,6 +955,9 @@ void COSDClass::draw(float sin, float cos, uint32_t diff) {
   if (mVisionNoise and not mMap)
     drawNoise();
 
+  // Cytadela 2025: Draw pause menu overlay if visible
+  drawPauseMenu();
+
   glEnable(GL_DEPTH_TEST);
   disable2D();
 }
@@ -994,6 +1014,135 @@ void COSDClass::drawText() {
     glEnd();
     x += 8.0f;
   }
+}
+
+// Cytadela 2025: Draw pause menu overlay using OSD's working rendering approach
+void COSDClass::drawPauseMenu() {
+  if (!mShowPauseMenu)
+    return;
+
+  // Menu box dimensions (in OSD coordinate system - 320 wide, 40 high HUD at
+  // bottom) The OSD enable2D() sets up coordinates with origin at bottom-left
+  float boxW = 100.0f;
+  float boxH = 60.0f;
+  float boxX = (320.0f - boxW) / 2.0f; // Center horizontally
+  float boxY = 80.0f;                  // Above the HUD
+
+  // Draw semi-transparent dark overlay
+  glDisable(GL_TEXTURE_2D);
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+  // Dark overlay covering the play area (above HUD)
+  glColor4f(0.0f, 0.0f, 0.0f, 0.5f);
+  glBegin(GL_QUADS);
+  glVertex2f(-100.0f, 40.0f);
+  glVertex2f(420.0f, 40.0f);
+  glVertex2f(420.0f, 200.0f);
+  glVertex2f(-100.0f, 200.0f);
+  glEnd();
+
+  // Menu box background
+  glColor4f(0.1f, 0.1f, 0.2f, 0.9f);
+  glBegin(GL_QUADS);
+  glVertex2f(boxX, boxY);
+  glVertex2f(boxX + boxW, boxY);
+  glVertex2f(boxX + boxW, boxY + boxH);
+  glVertex2f(boxX, boxY + boxH);
+  glEnd();
+
+  // Menu box border
+  glColor4f(0.5f, 0.5f, 0.8f, 1.0f);
+  glBegin(GL_LINE_LOOP);
+  glVertex2f(boxX, boxY);
+  glVertex2f(boxX + boxW, boxY);
+  glVertex2f(boxX + boxW, boxY + boxH);
+  glVertex2f(boxX, boxY + boxH);
+  glEnd();
+
+  // Enable texturing for text
+  glEnable(GL_TEXTURE_2D);
+  glBindTexture(GL_TEXTURE_2D, mImages[mElementTex[OSD_TEXT]]);
+
+  // Menu options - draw actual text using font texture (localized)
+  // Order: Resume, Load, Save, Quit
+  const char *options[] = {mPauseStrResume, mPauseStrLoad, mPauseStrSave,
+                           mPauseStrQuit};
+  const int numOptions = 4;
+  float optionHeight = 12.0f;
+  float optionStartY = boxY + boxH - 16.0f; // Start from top of box
+  float charW = 6.0f;                       // Character width
+  float charH = 7.0f;                       // Character height
+
+  for (int i = 0; i < numOptions; i++) {
+    float optY = optionStartY - i * optionHeight;
+
+    // Calculate text width for centering
+    float textWidth = strlen(options[i]) * charW;
+    float textX = boxX + (boxW - textWidth) / 2.0f;
+
+    if (i == mPauseMenuSelection) {
+      // Draw selection highlight (behind text)
+      glDisable(GL_TEXTURE_2D);
+      glColor4f(0.3f, 0.3f, 0.6f, 0.8f);
+      glBegin(GL_QUADS);
+      glVertex2f(boxX + 5, optY - 1);
+      glVertex2f(boxX + boxW - 5, optY - 1);
+      glVertex2f(boxX + boxW - 5, optY + charH + 1);
+      glVertex2f(boxX + 5, optY + charH + 1);
+      glEnd();
+
+      // Draw selection indicator (yellow arrow on left)
+      glColor4f(1.0f, 1.0f, 0.0f, 1.0f);
+      glBegin(GL_TRIANGLES);
+      glVertex2f(boxX + 8, optY + 1);
+      glVertex2f(boxX + 12, optY + charH / 2);
+      glVertex2f(boxX + 8, optY + charH - 1);
+      glEnd();
+
+      glEnable(GL_TEXTURE_2D);
+      glBindTexture(GL_TEXTURE_2D, mImages[mElementTex[OSD_TEXT]]);
+    }
+
+    // Draw text - use same technique as drawText()
+    if (i == mPauseMenuSelection) {
+      glColor4f(1.0f, 1.0f, 1.0f, 1.0f); // White for selected
+    } else {
+      glColor4f(0.7f, 0.7f, 0.7f, 1.0f); // Gray for unselected
+    }
+
+    float x = textX;
+    for (int j = 0; options[i][j] != '\0'; j++) {
+      char c = options[i][j];
+      int32_t xOffs = c % 16 + 1;
+      int32_t yOffs = 16 - (c / 16);
+      float u0 = 0.0625f * (xOffs - 1);
+      float u1 = 0.0625f * xOffs;
+      float v0 = 0.0625f * (yOffs - 1) + 0.0078125f;
+      float v1 = 0.0625f * yOffs;
+
+      glBegin(GL_TRIANGLE_STRIP);
+      glTexCoord2f(u0, v0);
+      glVertex2f(x, optY);
+      glTexCoord2f(u1, v0);
+      glVertex2f(x + charW, optY);
+      glTexCoord2f(u0, v1);
+      glVertex2f(x, optY + charH);
+      glTexCoord2f(u1, v1);
+      glVertex2f(x + charW, optY + charH);
+      glEnd();
+
+      x += charW;
+    }
+  }
+
+  // Restore GL state for proper 3D rendering after OSD
+  // NOTE: Do NOT disable GL_BLEND - the game expects it to be globally enabled
+  // for transparent mesh rendering (columns, etc.). Just reset the color.
+  glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+  // Ensure texture 2D remains enabled (the OSD draw will handle disable in
+  // disable2D)
+  glEnable(GL_TEXTURE_2D);
 }
 
 void COSDClass::setHeartSpeed(float heartBeat) {
@@ -1409,13 +1558,16 @@ void COSDClass::freeBlood() {
 // ============================================================================
 
 void COGLClass::beginMenu2D(GLsizei width, GLsizei height) {
-  // Clear the screen
+  fprintf(stderr, "beginMenu2D: viewport %d x %d\n", width, height);
+
+  // Clear the screen to a visible color for debugging
+  glClearColor(0.2f, 0.2f, 0.3f, 1.0f);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
   // Disable depth testing for 2D rendering
   glDisable(GL_DEPTH_TEST);
 
-  // Set viewport to full screen
+  // Set viewport to actual screen size
   glViewport(0, 0, width, height);
 
   // Set up orthographic projection for 2D (640x480 virtual coordinates)
@@ -1428,56 +1580,220 @@ void COGLClass::beginMenu2D(GLsizei width, GLsizei height) {
   glPushMatrix();
   glLoadIdentity();
 
-  // Enable texturing
+  // Disable any extra texture units that might be active from 3D rendering
+  for (int i = 7; i >= 1; --i) {
+    glActiveTexture(GL_TEXTURE0 + i);
+    glDisable(GL_TEXTURE_2D);
+  }
+
+  // Enable texturing on texture unit 0 only
   glActiveTexture(GL_TEXTURE0);
+  glClientActiveTexture(GL_TEXTURE0);
   glEnable(GL_TEXTURE_2D);
+
+  // Set texture environment mode - REPLACE uses texture color directly
+  glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 
   // Set color to white for proper texture display (no color modulation)
   glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
 
-  // Disable fog for menu
-  glDisable(GL_FOG);
+  // Enable alpha blending for transparent textures
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-  // Disable lighting for menu
+  // Disable fog and lighting for menu
+  glDisable(GL_FOG);
   glDisable(GL_LIGHTING);
+
+  // Disable any array pointers that might interfere
+  glDisableClientState(GL_VERTEX_ARRAY);
+  glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+  glDisableClientState(GL_NORMAL_ARRAY);
+  glDisableClientState(GL_COLOR_ARRAY);
+
+  // DIAGNOSTIC: Draw a red quad to verify projection works
+  // This should appear in top-left corner if coordinate system is correct
+  static bool firstCall = true;
+  if (firstCall) {
+    // Check current matrix mode and print projection matrix
+    GLint mode;
+    glGetIntegerv(GL_MATRIX_MODE, &mode);
+    fprintf(stderr,
+            "DIAGNOSTIC: Matrix mode = 0x%x (MODELVIEW=0x1700, "
+            "PROJECTION=0x1701)\n",
+            mode);
+
+    // Print projection matrix
+    GLfloat proj[16];
+    glGetFloatv(GL_PROJECTION_MATRIX, proj);
+    fprintf(stderr, "DIAGNOSTIC: Projection matrix:\n");
+    fprintf(stderr, "  [%.2f %.2f %.2f %.2f]\n", proj[0], proj[4], proj[8],
+            proj[12]);
+    fprintf(stderr, "  [%.2f %.2f %.2f %.2f]\n", proj[1], proj[5], proj[9],
+            proj[13]);
+    fprintf(stderr, "  [%.2f %.2f %.2f %.2f]\n", proj[2], proj[6], proj[10],
+            proj[14]);
+    fprintf(stderr, "  [%.2f %.2f %.2f %.2f]\n", proj[3], proj[7], proj[11],
+            proj[15]);
+
+    // Check viewport
+    GLint viewport[4];
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    fprintf(stderr, "DIAGNOSTIC: Viewport = (%d, %d, %d, %d)\n", viewport[0],
+            viewport[1], viewport[2], viewport[3]);
+
+    // Draw the red quad using vertex arrays (not immediate mode)
+    // Immediate mode (glBegin/glEnd) doesn't work on Apple Metal
+    glDisable(GL_TEXTURE_2D); // Disable texturing to see pure color
+
+    // Vertex array for a red quad at (0,0)-(100,100)
+    GLfloat redQuadVerts[] = {
+        0.0f,   0.0f,   // Top-left
+        100.0f, 0.0f,   // Top-right
+        100.0f, 100.0f, // Bottom-right
+        0.0f,   100.0f  // Bottom-left
+    };
+
+    // Color array (all red)
+    GLfloat redQuadColors[] = {
+        1.0f, 0.0f, 0.0f, 1.0f, // Red
+        1.0f, 0.0f, 0.0f, 1.0f, // Red
+        1.0f, 0.0f, 0.0f, 1.0f, // Red
+        1.0f, 0.0f, 0.0f, 1.0f  // Red
+    };
+
+    glEnableClientState(GL_VERTEX_ARRAY);
+    glEnableClientState(GL_COLOR_ARRAY);
+    glVertexPointer(2, GL_FLOAT, 0, redQuadVerts);
+    glColorPointer(4, GL_FLOAT, 0, redQuadColors);
+    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+    glDisableClientState(GL_VERTEX_ARRAY);
+    glDisableClientState(GL_COLOR_ARRAY);
+    glFlush();
+
+    GLenum err = glGetError();
+    if (err != GL_NO_ERROR) {
+      fprintf(stderr, "DIAGNOSTIC: OpenGL error after red quad: 0x%x\n", err);
+    } else {
+      fprintf(
+          stderr,
+          "DIAGNOSTIC: Drew red test quad at (0,0)-(100,100) - NO ERRORS\n");
+    }
+
+    glColor4f(1.0f, 1.0f, 1.0f, 1.0f); // Reset to white
+    glEnable(GL_TEXTURE_2D);
+    firstCall = false;
+  }
 }
 
 void COGLClass::endMenu2D() {
-  // Restore fog
-  glEnable(GL_FOG);
+  // Flush all OpenGL commands before restoring state
+  glFlush();
 
-  // Restore matrices
+  // Check for any errors from the menu rendering
+  GLenum err = glGetError();
+  if (err != GL_NO_ERROR) {
+    fprintf(stderr, "OpenGL error before endMenu2D restore: 0x%x\n", err);
+  }
+
+  // Restore matrices first
   glMatrixMode(GL_PROJECTION);
   glPopMatrix();
   glMatrixMode(GL_MODELVIEW);
   glPopMatrix();
 
-  // Re-enable depth testing
+  // Re-enable depth testing for 3D
   glEnable(GL_DEPTH_TEST);
+
+  // Restore fog
+  glEnable(GL_FOG);
+
+  // Restore lighting (was disabled in beginMenu2D)
+  glEnable(GL_LIGHTING);
+
+  // Disable blending (was enabled for menu transparency)
+  glDisable(GL_BLEND);
+
+  // Restore texture environment mode to MODULATE for 3D lighting
+  glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+
+  // NOTE: We do NOT re-enable client state arrays here.
+  // The 3D rendering code (drawMeshes) will set up its own vertex arrays
+  // with proper buffer bindings. Re-enabling them here without valid
+  // buffer pointers would cause a crash in glDrawArrays.
+
+  // Clear texture binding so 3D rendering uses its own textures
+  glBindTexture(GL_TEXTURE_2D, 0);
+
+  // Check for OpenGL errors
+  err = glGetError();
+  if (err != GL_NO_ERROR) {
+    fprintf(stderr, "OpenGL error after endMenu2D: 0x%x\n", err);
+  }
 }
 
 void COGLClass::drawMenuQuad(GLuint texture, float x, float y, float w, float h,
                              float srcX, float srcY, float srcW, float srcH) {
+  // Verify texture is valid
+  if (!glIsTexture(texture)) {
+    fprintf(stderr, "drawMenuQuad: texture %u is NOT a valid texture!\n",
+            texture);
+    return;
+  }
+
+  // Log first call only to avoid spam
+  static int callCount = 0;
+  if (callCount < 3) {
+    fprintf(stderr,
+            "drawMenuQuad: tex=%u, pos=(%.1f,%.1f), size=(%.1f,%.1f), "
+            "src=(%.3f,%.3f,%.3f,%.3f)\n",
+            texture, x, y, w, h, srcX, srcY, srcW, srcH);
+    callCount++;
+  }
+
   glBindTexture(GL_TEXTURE_2D, texture);
 
-  glBegin(GL_QUADS);
-  // Top-left
-  glTexCoord2f(srcX, srcY);
-  glVertex2f(x, y);
-  // Top-right
-  glTexCoord2f(srcX + srcW, srcY);
-  glVertex2f(x + w, y);
-  // Bottom-right
-  glTexCoord2f(srcX + srcW, srcY + srcH);
-  glVertex2f(x + w, y + h);
-  // Bottom-left
-  glTexCoord2f(srcX, srcY + srcH);
-  glVertex2f(x, y + h);
-  glEnd();
+  // Use vertex arrays instead of glBegin/glEnd for Apple Metal compatibility
+  // Immediate mode (glBegin/glEnd) doesn't work on Metal-backed OpenGL
+
+  // Vertex positions (2D coordinates)
+  GLfloat vertices[] = {
+      x,     y,     // Top-left
+      x + w, y,     // Top-right
+      x + w, y + h, // Bottom-right
+      x,     y + h  // Bottom-left
+  };
+
+  // Texture coordinates
+  GLfloat texCoords[] = {
+      srcX,        srcY,        // Top-left
+      srcX + srcW, srcY,        // Top-right
+      srcX + srcW, srcY + srcH, // Bottom-right
+      srcX,        srcY + srcH  // Bottom-left
+  };
+
+  // Enable vertex and texture coordinate arrays
+  glEnableClientState(GL_VERTEX_ARRAY);
+  glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+
+  // Set pointers to our data
+  glVertexPointer(2, GL_FLOAT, 0, vertices);
+  glTexCoordPointer(2, GL_FLOAT, 0, texCoords);
+
+  // Draw the quad as a triangle fan (4 vertices = 1 quad)
+  glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+
+  // Disable the arrays
+  glDisableClientState(GL_VERTEX_ARRAY);
+  glDisableClientState(GL_TEXTURE_COORD_ARRAY);
 }
 
 GLuint COGLClass::loadMenuTexture(uint8_t *pixels, uint32_t width,
                                   uint32_t height, uint32_t bpp) {
+  // Clear any prior OpenGL errors
+  while (glGetError() != GL_NO_ERROR) {
+  }
+
   GLuint texId;
   glGenTextures(1, &texId);
   glBindTexture(GL_TEXTURE_2D, texId);
@@ -1488,13 +1804,32 @@ GLuint COGLClass::loadMenuTexture(uint8_t *pixels, uint32_t width,
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
-  // Determine format based on bits per pixel
-  // TGA files use BGR/BGRA format
-  GLenum format = (bpp == 32) ? GL_BGRA : GL_BGR;
+  // TGA files use BGR/BGRA format - we need to convert to RGB/RGBA
+  // because GL_BGR may not be supported on all systems
+  uint32_t bytesPerPixel = bpp / 8;
+  uint32_t numPixels = width * height;
+
+  // Swap B and R channels (BGR -> RGB or BGRA -> RGBA)
+  for (uint32_t i = 0; i < numPixels; i++) {
+    uint8_t *pixel = pixels + i * bytesPerPixel;
+    uint8_t temp = pixel[0]; // B
+    pixel[0] = pixel[2];     // B = R
+    pixel[2] = temp;         // R = B
+  }
+
+  // Now use standard GL_RGB/GL_RGBA formats
+  GLenum format = (bpp == 32) ? GL_RGBA : GL_RGB;
   GLenum internalFormat = (bpp == 32) ? GL_RGBA8 : GL_RGB8;
 
   glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, format,
                GL_UNSIGNED_BYTE, pixels);
+
+  // Check for texture upload errors
+  GLenum err = glGetError();
+  if (err != GL_NO_ERROR) {
+    fprintf(stderr, "OpenGL error uploading texture %ux%u: 0x%x\n", width,
+            height, err);
+  }
 
   return texId;
 }
@@ -1506,3 +1841,117 @@ void COGLClass::freeMenuTexture(GLuint texture) {
 }
 
 void COGLClass::swapBuffers() { SDL_GL_SwapBuffers(); }
+
+// ============================================================================
+// Cytadela 2025: Overlay menu rendering
+// Uses the exact same approach as COSDClass::enable2D() which works on Apple
+// Metal
+// ============================================================================
+
+void COGLClass::beginOverlay2D() {
+  // Set viewport to full screen
+  glViewport(0, 0, osd.mScreenW, osd.mScreenH);
+
+  // Save projection matrix and set up orthographic projection
+  glMatrixMode(GL_PROJECTION);
+  glPushMatrix();
+  glLoadIdentity();
+
+  // Use a simple 640x480 virtual coordinate system for the menu
+  // This matches the original menu design
+  glOrtho(0.0, 640.0, 480.0, 0.0, -1.0, 1.0); // Note: Y is flipped (0 at top)
+
+  // Save and reset modelview matrix
+  glMatrixMode(GL_MODELVIEW);
+  glPushMatrix();
+  glLoadIdentity();
+
+  // Disable depth test for 2D rendering
+  glDisable(GL_DEPTH_TEST);
+
+  // Enable blending for semi-transparent overlay
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+  // Disable texture unit 1 (as OSD does)
+  glActiveTexture(GL_TEXTURE1);
+  glDisable(GL_TEXTURE_2D);
+  glActiveTexture(GL_TEXTURE0);
+
+  // Enable required client states
+  glEnableClientState(GL_VERTEX_ARRAY);
+}
+
+void COGLClass::endOverlay2D() {
+  // Disable client states we enabled
+  glDisableClientState(GL_COLOR_ARRAY);
+  glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+
+  // Restore depth test
+  glEnable(GL_DEPTH_TEST);
+
+  // Restore matrices
+  glMatrixMode(GL_PROJECTION);
+  glPopMatrix();
+  glMatrixMode(GL_MODELVIEW);
+  glPopMatrix();
+
+  // Restore viewport
+  glViewport(0, 0, osd.mScreenW, osd.mScreenH);
+}
+
+void COGLClass::drawOverlayQuad(float x, float y, float w, float h, float r,
+                                float g, float b, float a) {
+  // Disable texturing for solid color
+  glDisable(GL_TEXTURE_2D);
+
+  // Vertex array for quad
+  GLfloat verts[] = {
+      x,     y,     // Top-left
+      x + w, y,     // Top-right
+      x + w, y + h, // Bottom-right
+      x,     y + h  // Bottom-left
+  };
+
+  // Color array (same color for all vertices)
+  GLfloat colors[] = {r, g, b, a, r, g, b, a, r, g, b, a, r, g, b, a};
+
+  glEnableClientState(GL_COLOR_ARRAY);
+  glVertexPointer(2, GL_FLOAT, 0, verts);
+  glColorPointer(4, GL_FLOAT, 0, colors);
+  glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+  glDisableClientState(GL_COLOR_ARRAY);
+}
+
+void COGLClass::drawOverlayTexturedQuad(GLuint texture, float x, float y,
+                                        float w, float h, float srcX,
+                                        float srcY, float srcW, float srcH) {
+  // Enable texturing
+  glEnable(GL_TEXTURE_2D);
+  glBindTexture(GL_TEXTURE_2D, texture);
+
+  // Set white color (no tinting)
+  glColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+  // Vertex array for quad
+  GLfloat verts[] = {
+      x,     y,     // Top-left
+      x + w, y,     // Top-right
+      x + w, y + h, // Bottom-right
+      x,     y + h  // Bottom-left
+  };
+
+  // Texture coordinates
+  GLfloat texCoords[] = {
+      srcX,        srcY,        // Top-left
+      srcX + srcW, srcY,        // Top-right
+      srcX + srcW, srcY + srcH, // Bottom-right
+      srcX,        srcY + srcH  // Bottom-left
+  };
+
+  glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+  glVertexPointer(2, GL_FLOAT, 0, verts);
+  glTexCoordPointer(2, GL_FLOAT, 0, texCoords);
+  glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
+  glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+}

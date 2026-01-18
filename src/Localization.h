@@ -169,8 +169,13 @@ typedef enum {
   LOC_MENU_AUDIO_SETTINGS,
   LOC_MENU_FULLSCREEN,
   LOC_MENU_WINDOWED,
-  LOC_MENU_RESUME,   // Cytadela 2025: Resume game from pause
-  LOC_MENU_END_GAME, // Cytadela 2025: End current game (ZAKONCz)
+  LOC_MENU_RESUME,     // Cytadela 2025: Resume game from pause
+  LOC_MENU_END_GAME,   // Cytadela 2025: End current game (ZAKONCZ)
+  LOC_MENU_SAVE_GAME,  // Cytadela 2025: Save game (ZAPISZ GRE)
+  LOC_MENU_LOAD_GAME,  // Cytadela 2025: Load game (WCZYTAJ GRE)
+  LOC_GAME_SAVED,      // Cytadela 2025: Game saved message
+  LOC_GAME_LOADED,     // Cytadela 2025: Game loaded message
+  LOC_SAVE_SLOT_EMPTY, // Cytadela 2025: Save slot empty message
 
   LOCALIZED_TEXTS_COUNT
 } LocalizedTexts;

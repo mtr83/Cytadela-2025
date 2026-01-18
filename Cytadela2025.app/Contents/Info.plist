@@ -7,19 +7,19 @@
 	<key>CFBundleExecutable</key>
 	<string>cytadela</string>
 	<key>CFBundleIdentifier</key>
-	<string>org.cytadela.game2025</string>
+	<string>org.cytadela.game</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Cytadela 2025</string>
+	<string>Cytadela</string>
 	<key>CFBundleDisplayName</key>
-	<string>Cytadela 2025</string>
+	<string>Cytadela</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2025.0.1</string>
+	<string>1.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>2025.0.1</string>
+	<string>1.1.0</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>11.0</string>
 	<key>CFBundleIconFile</key>

@@ -814,6 +814,7 @@ bool CCytadelaMain::saveScreen(uint32_t *imgNums) {
         save.difficult = mState.difficult;
         save.actualComplex = mActualComplex;
         save.bomb = mState.bomb;
+        save.currentWeapon = mState.currentWeapon; // Cytadela 2025
         save.cplxCounter = mCplxCounter;
         save.energy = mState.energy;
         save.weapons = mState.weapons;
@@ -1339,10 +1340,15 @@ void CCytadelaMain::runMain() {
       mState.difficult = save.difficult;
       mActualComplex = save.actualComplex;
       mState.bomb = save.bomb;
+      mState.currentWeapon = save.currentWeapon; // Cytadela 2025
       mCplxCounter = save.cplxCounter;
       mState.energy = save.energy;
       mState.weapons = save.weapons;
       mState.visionNoise = save.visionNoise;
+      // Cytadela 2025: Set saved position if available
+      if (save.hasPosition) {
+        game.setSavedPosition(save.posX, save.posZ, save.rotation);
+      }
       goto loaded;
     }
     case MENUACT_START_TR1:
@@ -1381,10 +1387,19 @@ void CCytadelaMain::runMain() {
       }
       // After resumeGame, check if we need to go back to menu again
       if (game.isPausedToMenu()) {
+#ifdef __APPLE__
+        // On macOS, OpenGL 2D menu rendering is disabled, so we need to
+        // switch to SDL 2D mode for the menu to render properly
+        if (not mSDL->switchVideoMode(CSDL_DEFAULT_SCREEN_W,
+                                      CSDL_DEFAULT_SCREEN_H, CSDLClass::Mode2D))
+          break;
+        menu.setOpenGLMode(nullptr); // Force SDL mode
+#else
         // Set menu back to OpenGL mode
         menu.setOpenGLMode(&openGL);
+#endif
         menu.setGameInProgress(true);
-        continue; // Stay in menu loop (3D mode)
+        continue; // Go back to menu loop
       }
       // Game ended normally - free resources
       game.freeGame();
@@ -1465,12 +1480,141 @@ void CCytadelaMain::runMain() {
         break;
       continue;
     }
-    // Cytadela 2025: Check if game paused to menu
+    // Cytadela 2025: Handle pause menu save/load/quit actions
+    PauseMenuResult pauseResult = game.getPauseMenuResult();
+
+    // Handle save/load in a loop since user may save/load multiple times
+    while (pauseResult == PAUSE_SAVE_GAME || pauseResult == PAUSE_LOAD_GAME) {
+      if (pauseResult == PAUSE_SAVE_GAME) {
+        // Quick save to slot 0 with position
+        SaveStruct save;
+        for (int32_t i = 0; i < NumberOfComplexes; ++i)
+          save.cplxStatus[i] = mCplxStatus[i];
+        for (int32_t i = 0; i < NumberOfWeaponTypes; ++i)
+          save.ammo[i] = mState.ammo[i];
+        save.level = mLevel;
+        save.difficult = mState.difficult;
+        save.actualComplex = mActualComplex;
+        save.bomb = mState.bomb;
+        save.currentWeapon = game.getCurrentWeapon(); // Cytadela 2025
+        save.cplxCounter = mCplxCounter;
+        save.energy = mState.energy;
+        save.weapons = mState.weapons;
+        save.visionNoise = mState.visionNoise;
+        // Cytadela 2025: Save player position
+        save.posX = game.getPlayerX();
+        save.posZ = game.getPlayerZ();
+        save.rotation = game.getPlayerRotation();
+        save.hasPosition = true;
+        // Cytadela 2025: Save enemy states (dead/alive, HP, positions)
+        game.saveEnemyStates(save);
+        saveFile.setSave(0, save);
+        saveFile.write(mSysDirPath);
+        // Show save success message and clear input before resuming
+        openGL.osd.addText(mLocalization->getText(LOC_GAME_SAVED));
+        mSDL->clearEventQueue();
+        // Resume game after saving
+        menu.setOpenGLMode(&openGL);
+        menu.setGameInProgress(true);
+        if (not game.resumeGame(&mState)) {
+          game.freeGame();
+          openGL.freeOGL();
+          if (not mSDL->switchVideoMode(CSDL_DEFAULT_SCREEN_W,
+                                        CSDL_DEFAULT_SCREEN_H,
+                                        CSDLClass::Mode2D))
+            break;
+          errorScreen(game.getLastErrorDesc());
+          break;
+        }
+        // Check if user triggered another action inside resumeGame
+        pauseResult = game.getPauseMenuResult();
+        continue;
+      } else if (pauseResult == PAUSE_LOAD_GAME) {
+        // Quick load from slot 0
+        bool loadSuccess = false;
+        if (saveFile.read(mSysDirPath)) {
+          SaveStruct save = saveFile.getSave(0);
+          if (save.level != NO_LEVEL) {
+            for (int32_t i = 0; i < NumberOfComplexes; ++i)
+              mCplxStatus[i] = save.cplxStatus[i];
+            for (int32_t i = 0; i < NumberOfWeaponTypes; ++i)
+              mState.ammo[i] = save.ammo[i];
+            mLevel = save.level;
+            mState.difficult = save.difficult;
+            mActualComplex = save.actualComplex;
+            mState.bomb = save.bomb;
+            mState.currentWeapon = save.currentWeapon; // Cytadela 2025
+            mCplxCounter = save.cplxCounter;
+            mState.energy = save.energy;
+            mState.weapons = save.weapons;
+            mState.visionNoise = save.visionNoise;
+            // Cytadela 2025: Set saved position if available
+            if (save.hasPosition) {
+              game.setSavedPosition(save.posX, save.posZ, save.rotation);
+            }
+            // Cytadela 2025: Set saved enemy states if available
+            if (save.enemyCount > 0) {
+              game.setSavedEnemyStates(save);
+            }
+            loadSuccess = true;
+          }
+        }
+
+        if (loadSuccess) {
+          // Cytadela 2025: Clear mesh lists to prevent stale pointer crash
+          openGL.clearMeshLists();
+          // Free current game state and restart with loaded state
+          game.freeGame();
+          mSDL->clearEventQueue();
+          goto gameplay;
+        }
+
+        // Load failed or empty slot - show message and resume current game
+        openGL.osd.addText(mLocalization->getText(LOC_SAVE_SLOT_EMPTY));
+        mSDL->clearEventQueue();
+        menu.setOpenGLMode(&openGL);
+        menu.setGameInProgress(true);
+        if (not game.resumeGame(&mState)) {
+          game.freeGame();
+          openGL.freeOGL();
+          if (not mSDL->switchVideoMode(CSDL_DEFAULT_SCREEN_W,
+                                        CSDL_DEFAULT_SCREEN_H,
+                                        CSDLClass::Mode2D))
+            break;
+          errorScreen(game.getLastErrorDesc());
+          break;
+        }
+        pauseResult = game.getPauseMenuResult();
+        continue;
+      }
+    }
+
     if (game.isPausedToMenu()) {
+      PauseMenuResult result = game.getPauseMenuResult();
+
+      // Cytadela 2025: If quitting to menu (not just resuming), free game
+      // resources
+      if (result == PAUSE_QUIT_GAME) {
+        game.freeGame();
+        openGL.freeOGL();
+        menu.setGameInProgress(false); // Allow menu to reinitialize
+      }
+
+#ifdef __APPLE__
+      // On macOS, OpenGL 2D menu rendering is disabled, so we need to
+      // switch to SDL 2D mode for the menu to render properly
+      if (not mSDL->switchVideoMode(CSDL_DEFAULT_SCREEN_W,
+                                    CSDL_DEFAULT_SCREEN_H, CSDLClass::Mode2D))
+        break;
+      menu.setOpenGLMode(nullptr); // Force SDL mode
+#else
       // Stay in 3D mode, run menu with OpenGL rendering
-      menu.setOpenGLMode(&openGL);
-      menu.setGameInProgress(true);
-      continue; // Go back to menu loop without switching modes
+      if (result != PAUSE_QUIT_GAME) {
+        menu.setOpenGLMode(&openGL);
+        menu.setGameInProgress(true);
+      }
+#endif
+      continue; // Go back to menu loop
     }
     // Game ended normally - free everything
     game.freeGame();

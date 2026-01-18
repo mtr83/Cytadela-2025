@@ -204,10 +204,12 @@ CCytadelaMain.o: CCytadelaMain.cpp CCytadelaMain.h \
   /opt/homebrew/include/SDL/SDL_timer.h \
   /opt/homebrew/include/SDL/SDL_version.h \
   /opt/homebrew/include/SDL/SDL_mixer.h farread.h CytadelaSaveFile.h \
+  CytadelaDefinitions.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/assert.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/_assert.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/_static_assert.h \
-  CytadelaDefinitions.h CCytadelaGame.h \
+  CCytadelaGame.h CCytadelaConfig.h CInfoText.h GameControl.h \
+  cmf/GameObjectsManager.h cmf/I3Dg.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/map \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/__algorithm/equal.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/__algorithm/comp.h \
@@ -805,11 +807,9 @@ CCytadelaMain.o: CCytadelaMain.cpp CCytadelaMain.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/nl_types.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/_types/_nl_item.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/cstdarg \
-  GameControl.h cmf/GameObjectsManager.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/cassert \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/memory.h \
-  cmf/I3Dg.h cmf/Enemy.h COGLClass.h \
-  /opt/homebrew/include/SDL/SDL_opengl.h \
+  cmf/Enemy.h COGLClass.h /opt/homebrew/include/SDL/SDL_opengl.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks/OpenGL.framework/Headers/gl.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks/OpenGL.framework/Headers/gltypes.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks/OpenGL.framework/Headers/glext.h \
@@ -817,8 +817,7 @@ CCytadelaMain.o: CCytadelaMain.cpp CCytadelaMain.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/os/availability.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks/OpenGL.framework/Headers/glu.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/list \
-  CInfoText.h Localization.h CCytadelaConfig.h UsableItem.h \
-  CCytadelaMenu.h \
+  Localization.h UsableItem.h CCytadelaMenu.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/dirent.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/sys/dirent.h \
   /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/iostream \
@@ -1046,11 +1045,16 @@ CSDLClass.h:
 /opt/homebrew/include/SDL/SDL_mixer.h:
 farread.h:
 CytadelaSaveFile.h:
+CytadelaDefinitions.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/assert.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/_assert.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/_static_assert.h:
-CytadelaDefinitions.h:
 CCytadelaGame.h:
+CCytadelaConfig.h:
+CInfoText.h:
+GameControl.h:
+cmf/GameObjectsManager.h:
+cmf/I3Dg.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/map:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/__algorithm/equal.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/__algorithm/comp.h:
@@ -1648,11 +1652,8 @@ CCytadelaGame.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/nl_types.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/_types/_nl_item.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/cstdarg:
-GameControl.h:
-cmf/GameObjectsManager.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/cassert:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/memory.h:
-cmf/I3Dg.h:
 cmf/Enemy.h:
 COGLClass.h:
 /opt/homebrew/include/SDL/SDL_opengl.h:
@@ -1663,9 +1664,7 @@ COGLClass.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/os/availability.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/System/Library/Frameworks/OpenGL.framework/Headers/glu.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/list:
-CInfoText.h:
 Localization.h:
-CCytadelaConfig.h:
 UsableItem.h:
 CCytadelaMenu.h:
 /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/dirent.h:

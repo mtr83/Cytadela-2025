@@ -567,77 +567,239 @@
 	</dict>
 	<key>files2</key>
 	<dict>
+		<key>Frameworks/libFLAC.14.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			O792IznFvfJ+J23v5T1BuxROow0=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"3bbf762339c5bdf27e276defe53d41bb144ea30d"</string>
+		</dict>
 		<key>Frameworks/libSDL-1.2.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			0VplDOxMqqhQokblW6Q9pU3kiVU=
+			J1DgO7jF1K7lzGdDHdYro20IpWM=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"d15a650cec4caaa850a246e55ba43da54de48955"</string>
+			<string>cdhash H"2750e03bb8c5d4aee5cc67431dd62ba36d08a563"</string>
 		</dict>
 		<key>Frameworks/libSDL2-2.0.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			w6nDTD1Fqdez6eiJBxkYr5AzLeA=
+			W7gPzO1z7lw6FXqQ+7tUABoW7H0=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"c3a9c34c3d45a9d7b3e9e889071918af90332de0"</string>
+			<string>cdhash H"5bb80fcced73ee5c3a157a90fbbb54001a16ec7d"</string>
 		</dict>
 		<key>Frameworks/libSDL2_mixer-2.0.0.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			FS1BeKAWVSHEjM3fwN1JArg8y0s=
+			fkkiRlwmZW6qYya2wsggpEOu0+s=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"152d4178a0165521c48ccddfc0dd4902b83ccb4b"</string>
+			<string>cdhash H"7e4922465c26656eaa6326b6c2c820a443aed3eb"</string>
 		</dict>
-		<key>Frameworks/libvlc.5.dylib</key>
+		<key>Frameworks/libfluidsynth.3.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			mPujCuDwJiayOT8UD2suiXOlzyg=
+			ZC7OhBLGvsTJbrbFPXVNZXPoUu4=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"98fba30ae0f02626b2393f140f6b2e8973a5cf28"</string>
+			<string>cdhash H"642ece8412c6bec4c96eb6c53d754d6573e852ee"</string>
+		</dict>
+		<key>Frameworks/libglib-2.0.0.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			RDQFodbCkLvulYjGLgOlloxliDQ=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"443405a1d6c290bbee9588c62e03a5968c658834"</string>
+		</dict>
+		<key>Frameworks/libgme.0.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			PKeT8MCZZf5rDBEHHaC1ltDrzis=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"3ca793f0c09965fe6b0c11071da0b596d0ebce2b"</string>
+		</dict>
+		<key>Frameworks/libgthread-2.0.0.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			EjY+oxObAZX2v3CA9zrIHMFUc3Q=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"12363ea3139b0195f6bf7080f73ac81cc1547374"</string>
+		</dict>
+		<key>Frameworks/libintl.8.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			u9GeQ9DOa4DUBcgzGo9sUR+qCuA=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"bbd19e43d0ce6b80d405c8331a8f6c511faa0ae0"</string>
+		</dict>
+		<key>Frameworks/libmp3lame.0.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			GofW6qwk5pCEljDQ4GQqZDLu/hI=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"1a87d6eaac24e690849630d0e0642a6432eefe12"</string>
+		</dict>
+		<key>Frameworks/libmpg123.0.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			3biYKZFvESLeWYlnsY9OxoMg8wc=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"ddb89829916f1122de598967b18f4ec68320f307"</string>
+		</dict>
+		<key>Frameworks/libogg.0.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			+RCR+vAbwM8vIX08RzTyoPR8iRY=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"f91091faf01bc0cf2f217d3c4734f2a0f47c8916"</string>
+		</dict>
+		<key>Frameworks/libopus.0.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			lMrW+KyzpBEMqZkN7NgHTX3I2N0=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"94cad6f8acb3a4110ca9990decd8074d7dc8d8dd"</string>
+		</dict>
+		<key>Frameworks/libopusfile.0.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			MWR+5hih6mmuQEmrlWdFAb+SJTA=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"31647ee618a1ea69ae4049ab95674501bf922530"</string>
+		</dict>
+		<key>Frameworks/libpcre2-8.0.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			zM0jkMSs61jQQskh6y4lmBR0Rmw=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"cccd2390c4aceb58d042c921eb2e25981474466c"</string>
+		</dict>
+		<key>Frameworks/libportaudio.2.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			o6SsrYYCIUEcEvvDn00M33E5sWo=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"a3a4acad860221411c12fbc39f4d0cdf7139b16a"</string>
+		</dict>
+		<key>Frameworks/libreadline.8.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			jo/xn7VCl72od+SQp/IqoIB2ZQI=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"8e8ff19fb54297bda877e490a7f22aa080766502"</string>
+		</dict>
+		<key>Frameworks/libsndfile.1.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			GTSdyiL6ZZngWfzHZpQHBXbfaEc=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"19349dca22fa6599e059fcc76694070576df6847"</string>
 		</dict>
 		<key>Frameworks/libvlc.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			RuEaCjrc6Vnag9/3oQnExel42Sw=
+			FxDxsaPtTheKZ7PsDClBF+R8g/k=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"46e11a0a3adce959da83dff7a109c4c5e978d92c"</string>
-		</dict>
-		<key>Frameworks/libvlccore.9.dylib</key>
-		<dict>
-			<key>cdhash</key>
-			<data>
-			SP1xpi4/TseY9fHCt6U1tIjjzF4=
-			</data>
-			<key>requirement</key>
-			<string>cdhash H"48fd71a62e3f4ec798f5f1c2b7a535b488e3cc5e"</string>
+			<string>cdhash H"1710f1b1a3ed4e178a67b3ec0c294117e47c83f9"</string>
 		</dict>
 		<key>Frameworks/libvlccore.dylib</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			JTT7ehl5qvDu6g578FHtfeKTIEg=
+			X7c3gAD9+w1N/JnxYgLWKyhGzhU=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"2534fb7a1979aaf0eeea0e7bf051ed7de2932048"</string>
+			<string>cdhash H"5fb7378000fdfb0d4dfc99f16202d62b2846ce15"</string>
+		</dict>
+		<key>Frameworks/libvorbis.0.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			5EyC3zMrrqrtOfJ4yvV53PvxxBA=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"e44c82df332baeaaed39f278caf579dcfbf1c410"</string>
+		</dict>
+		<key>Frameworks/libvorbisenc.2.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			Kg5a7syRXbOGmd4XNlsGpZafyDY=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"2a0e5aeecc915db38699de17365b06a5969fc836"</string>
+		</dict>
+		<key>Frameworks/libvorbisfile.3.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			WWgGo7WTe3dC0h4tQBGSU/TiD/c=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"596806a3b5937b7742d21e2d40119253f4e20ff7"</string>
+		</dict>
+		<key>Frameworks/libwavpack.1.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			tAX6muQnIfInZfJaXNX6xlMxEuo=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"b405fa9ae42721f22765f25a5cd5fac6533112ea"</string>
+		</dict>
+		<key>Frameworks/libxmp.4.dylib</key>
+		<dict>
+			<key>cdhash</key>
+			<data>
+			+yi1nj+Z6K848Rn93+nMyeoaqRM=
+			</data>
+			<key>requirement</key>
+			<string>cdhash H"fb28b59e3f99e8af38f119fddfe9ccc9ea1aa913"</string>
 		</dict>
 		<key>MacOS/cytadela.bin</key>
 		<dict>
 			<key>cdhash</key>
 			<data>
-			VKAXOQ9cJWrIXF7xUt76rJdybMA=
+			yP2jxi3Vdaw1RdoLWjn7qnWWARU=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"54a017390f5c256ac85c5ef152defaac97726cc0"</string>
+			<string>cdhash H"c8fda3c62dd575ac3545da0b5a39fbaa75960115"</string>
 		</dict>
 		<key>MacOS/plugins/liba52_plugin.dylib</key>
 		<dict>
