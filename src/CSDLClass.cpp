@@ -155,13 +155,17 @@ bool CSDLClass::switchVideoMode(int32_t width, int32_t height, VideoMode vmode,
               SDL_GetError());
       return false;
     }
-    mRenderer = SDL_CreateRenderer(mWindow, -1, SDL_RENDERER_ACCELERATED);
+    mRenderer = SDL_CreateRenderer(
+        mWindow, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
     if (!mRenderer) {
       fprintf(stderr, "!SDL_CreateRenderer(): %s\n", SDL_GetError());
       SDL_DestroyWindow(mWindow);
       mWindow = nullptr;
       return false;
     }
+    // SDL2: Set logical size for proper scaling on window resize
+    // This maintains the game's designed 640x480 aspect ratio
+    SDL_RenderSetLogicalSize(mRenderer, 640, 480);
     mCurrentVideoMode = Mode2D;
     break;
   }
@@ -294,6 +298,17 @@ SDL_Keycode CSDLClass::readInputMenu() {
       // SDL2: Handle window close button
       return SDLK_ESCAPE;
 
+    case SDL_WINDOWEVENT:
+      // SDL2: Handle window resize (macOS fullscreen via green button)
+      if (event.window.event == SDL_WINDOWEVENT_RESIZED ||
+          event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+        mCurrentWidth = event.window.data1;
+        mCurrentHeight = event.window.data2;
+        fprintf(stderr, "[WINDOW] Resized to %dx%d\n", mCurrentWidth,
+                mCurrentHeight);
+      }
+      break;
+
     default:
       break;
     }
@@ -364,6 +379,16 @@ void CSDLClass::readInputGame(InputArray *inputArray) {
       inputArray->status[readCounter] = true;
       ++readCounter;
       break;
+    case SDL_WINDOWEVENT:
+      // SDL2: Handle window resize (macOS fullscreen via green button)
+      if (event.window.event == SDL_WINDOWEVENT_RESIZED ||
+          event.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+        mCurrentWidth = event.window.data1;
+        mCurrentHeight = event.window.data2;
+        fprintf(stderr, "[WINDOW] Resized to %dx%d\n", mCurrentWidth,
+                mCurrentHeight);
+      }
+      break;
     default:
       break;
     }
@@ -402,9 +427,18 @@ void CSDLClass::displayImage(uint32_t imgNum, SDL_Rect *srcRect, int16_t x,
   if (!texture)
     return;
 
-  SDL_Rect destRect = {x, y,
-                       static_cast<int>(mImgArray.mImageDims[imgNum].width),
-                       static_cast<int>(mImgArray.mImageDims[imgNum].height)};
+  // SDL2: If srcRect provided, use its dimensions for dest (for sprite sheets)
+  // Otherwise use full image dimensions
+  SDL_Rect destRect;
+  destRect.x = x;
+  destRect.y = y;
+  if (srcRect) {
+    destRect.w = srcRect->w;
+    destRect.h = srcRect->h;
+  } else {
+    destRect.w = static_cast<int>(mImgArray.mImageDims[imgNum].width);
+    destRect.h = static_cast<int>(mImgArray.mImageDims[imgNum].height);
+  }
   SDL_RenderCopy(mRenderer, texture, srcRect, &destRect);
   SDL_DestroyTexture(texture);
 }

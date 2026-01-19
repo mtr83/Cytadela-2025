@@ -180,8 +180,9 @@ bool CCytadelaMain::configScreen(CCytadelaConfig *config) {
           "------------------------------------------------------------\n");
   fprintf(stdout, "Reading the OpenGL vrsion and extensions...   \n");
   // switch to OpenGL mode to check the version
+  // SDL2: Always use windowed mode for this to avoid fullscreen flash
   if (not mSDL->switchVideoMode(CSDL_DEFAULT_SCREEN_W, CSDL_DEFAULT_SCREEN_H,
-                                CSDLClass::Mode3D)) {
+                                CSDLClass::Mode3D, CSDLClass::Windowed)) {
     fprintf(stdout, "\nError: Could not initialize OpenGL!\nExiting...\n");
     return false;
   }
@@ -422,9 +423,10 @@ AfterCheck:
       if (chosenLocalization == localesCount)
         chosenLocalization = localesCount - 1;
     }
+    // SDL2: Clear and redraw full background each frame
+    mSDL->blackScreen();
+    mSDL->displayImage(imgNum, 0, 0, 0); // Full background first
     // redraw the localization menu
-    SDL_Rect srcRect = {0, 310, 640, 480};
-    mSDL->displayImage(imgNum, &srcRect, 0, 310);
     mSDL->displayText(fontImgNum, "CHOOSE LANGUAGE:", 96, 370);
     mSDL->displayText(fontImgNum, "(CURSOR UP/DOWN)", 96, 390);
     for (long l = 0; l < localesCount; ++l) {

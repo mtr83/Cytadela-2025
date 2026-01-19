@@ -871,7 +871,14 @@ void CCytadelaMenu::animateCursor() {
     mSDL->swapBuffers();
     fprintf(stderr, "  Frame complete.\n");
   } else {
-    // SDL rendering path (original)
+    // SDL2 rendering path - must redraw everything each frame
+    // (SDL2 renderer doesn't preserve back buffer between presents)
+    mSDL->blackScreen();                                // Clear first
+    mSDL->displayImage(mMenuImage[MIMG_MAIN], 0, 0, 0); // Background
+    for (uint32_t i = 0; i < 6; ++i)                    // Menu text
+      mSDL->displayText(mMenuImage[MIMG_FONT], mMenuTexts[mMenu][i],
+                        210 + mMenuTextsXOffs[mMenu][i], 164 + i * 30);
+    // Cursor
     SDL_Rect srcRect = {0, static_cast<Sint16>(mCursorFrame * 16), 288, 16};
     mSDL->displayImage(mMenuImage[MIMG_CURSOR], &srcRect, 184,
                        168 + (mSelItem) * 30);
@@ -921,6 +928,8 @@ void CCytadelaMenu::displayInfo() {
   if (infoTextPosition > mInfoTextHeight)
     mInfoTextPosition = 0.0f;
 
+  // SDL2: Clear, draw, present (must redraw everything each frame)
+  mSDL->blackScreen();
   // draw the background image and the text
   mSDL->displayImage(mMenuImage[MIMG_INFO], 0, 0, 0);
   mSDL->displayText(mMenuImage[MIMG_INFOFONT], mInfoText, 0,

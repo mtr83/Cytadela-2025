@@ -27,7 +27,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Copyright © 2003-2013 Tomasz Kaźmierczak. GNU GPL v3.</string>
+	<string>Copyright © 2025-2026 Michał Trojan. License: GNU GPL v3.</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.games</string>
 </dict>
