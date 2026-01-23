@@ -180,6 +180,9 @@ bool CCytadelaGame::initGame(COGLClass *ogl, GameState *state,
 }
 
 void CCytadelaGame::freeGame() {
+  fprintf(stderr, "[DEBUG] freeGame() called, mSDL=%p, mOGL=%p\n", (void *)mSDL,
+          (void *)mOGL);
+
   for (SimpleItemsMap::iterator i = mSimpleItems.begin();
        i != mSimpleItems.end(); i++) {
     if (i->second != 0)
@@ -193,7 +196,13 @@ void CCytadelaGame::freeGame() {
   }
   mUsableItems.clear();
 
-  mSDL->freeSounds();
+  // Only free sounds if mSDL is valid (prevents double-free crash)
+  if (mSDL) {
+    fprintf(stderr, "[DEBUG] freeGame() calling freeSounds()\n");
+    mSDL->freeSounds();
+  } else {
+    fprintf(stderr, "[DEBUG] freeGame() mSDL is NULL, skipping freeSounds()\n");
+  }
   mSDL = 0;
   mOGL = 0;
 }
@@ -475,10 +484,18 @@ bool CCytadelaGame::runGame(const char *szLevel, GameState *state) {
 
   // Cytadela 2025: Override with saved position if available (from load game)
   if (mSavedPosition.isValid) {
+    fprintf(stderr,
+            "[DEBUG] Applying saved position: x=%.2f z=%.2f rotation=%.2f\n",
+            mSavedPosition.x, mSavedPosition.z, mSavedPosition.rotation);
     mX = mSavedPosition.x;
     mZ = mSavedPosition.z;
     mRotY = mSavedPosition.rotation;
     mSavedPosition.isValid = false; // Use once, then clear
+  } else {
+    fprintf(stderr,
+            "[DEBUG] No saved position, using default: x=%.2f z=%.2f "
+            "rotation=%.2f\n",
+            mX, mZ, mRotY);
   }
   processRotationAngle();
 
@@ -555,6 +572,16 @@ bool CCytadelaGame::runGame(const char *szLevel, GameState *state) {
       }
     }
     mSavedEnemyStates.isValid = false; // Use once, then clear
+  }
+
+  // Cytadela 2025: Apply saved level modifications (picked items, used slots,
+  // doors)
+  if (mSavedModifications.isValid) {
+    mGameCtrl->applyModifications(
+        mSavedModifications.maps, mSavedModifications.mapCount,
+        mSavedModifications.slots, mSavedModifications.slotCount,
+        mSavedModifications.doors, mSavedModifications.doorCount);
+    mSavedModifications.isValid = false; // Use once, then clear
   }
 
   // beer related variables
@@ -742,13 +769,8 @@ bool CCytadelaGame::runGame(const char *szLevel, GameState *state) {
   state->exitGame = not mFinishedLevel;
   state->visionNoise = mGameCtrl->mVisionNoise;
 
-  // Cytadela 2025: Only free resources if not paused to menu
+  // Cytadela 2025: Resources are freed by the caller via freeGame()
   // When paused to menu, we preserve state for resumeGame()
-  if (!mPausedToMenu) {
-    mGameCtrl->release();
-    mOGL->osd.deleteImages();
-    mSDL->freeSounds();
-  }
   return true;
 }
 
@@ -1802,6 +1824,8 @@ void CCytadelaGame::fadeOut() {
 
 // Cytadela 2025: Position setters for save/load
 void CCytadelaGame::setSavedPosition(float x, float z, float rotation) {
+  fprintf(stderr, "[DEBUG] setSavedPosition: x=%.2f z=%.2f rotation=%.2f\n", x,
+          z, rotation);
   mSavedPosition.x = x;
   mSavedPosition.z = z;
   mSavedPosition.rotation = rotation;
@@ -1904,5 +1928,64 @@ void CCytadelaGame::setSavedEnemyStates(const SaveStruct &save) {
     mSavedEnemyStates.enemies[i].posX = save.enemies[i].posX;
     mSavedEnemyStates.enemies[i].posZ = save.enemies[i].posZ;
     mSavedEnemyStates.enemies[i].isDead = save.enemies[i].isDead;
+  }
+}
+
+// Cytadela 2025: Save level modifications (picked items, used slots)
+void CCytadelaGame::saveLevelModifications(SaveStruct &save) {
+  // Get modifications from GameControl
+  const auto &maps = mGameCtrl->getModifiedMaps();
+  const auto &slots = mGameCtrl->getModifiedSlots();
+
+  fprintf(stderr, "[DEBUG] saveLevelModifications: maps=%zu slots=%zu\n",
+          maps.size(), slots.size());
+
+  // Copy map modifications
+  save.modifiedMapCount =
+      std::min(static_cast<size_t>(MAX_LEVEL_MODIFICATIONS), maps.size());
+  for (uint16_t i = 0; i < save.modifiedMapCount; i++) {
+    save.modifiedMaps[i] = maps[i];
+  }
+
+  // Copy slot modifications
+  save.modifiedSlotCount =
+      std::min(static_cast<size_t>(MAX_LEVEL_MODIFICATIONS), slots.size());
+  for (uint16_t i = 0; i < save.modifiedSlotCount; i++) {
+    save.modifiedSlots[i] = slots[i];
+    fprintf(stderr, "[DEBUG] Saving slot[%u]: UID=%u material=%u\n", i,
+            slots[i].meshUID, slots[i].material);
+  }
+
+  // Copy door modifications
+  const auto &doors = mGameCtrl->getModifiedDoors();
+  save.modifiedDoorCount =
+      std::min(static_cast<size_t>(MAX_LEVEL_MODIFICATIONS), doors.size());
+  for (uint16_t i = 0; i < save.modifiedDoorCount; i++) {
+    save.modifiedDoors[i] = doors[i];
+    fprintf(stderr, "[DEBUG] Saving door[%u]: UID=%u isOpen=%d\n", i,
+            doors[i].meshUID, doors[i].isOpen);
+  }
+}
+
+// Cytadela 2025: Store level modifications to apply after level load in runGame
+void CCytadelaGame::setSavedModifications(const SaveStruct &save) {
+  mSavedModifications.mapCount = save.modifiedMapCount;
+  mSavedModifications.slotCount = save.modifiedSlotCount;
+  mSavedModifications.doorCount = save.modifiedDoorCount;
+  mSavedModifications.isValid =
+      (save.modifiedMapCount > 0 || save.modifiedSlotCount > 0 ||
+       save.modifiedDoorCount > 0);
+
+  for (uint16_t i = 0; i < save.modifiedMapCount && i < MAX_LEVEL_MODIFICATIONS;
+       i++) {
+    mSavedModifications.maps[i] = save.modifiedMaps[i];
+  }
+  for (uint16_t i = 0;
+       i < save.modifiedSlotCount && i < MAX_LEVEL_MODIFICATIONS; i++) {
+    mSavedModifications.slots[i] = save.modifiedSlots[i];
+  }
+  for (uint16_t i = 0;
+       i < save.modifiedDoorCount && i < MAX_LEVEL_MODIFICATIONS; i++) {
+    mSavedModifications.doors[i] = save.modifiedDoors[i];
   }
 }

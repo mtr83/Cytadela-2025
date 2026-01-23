@@ -32,12 +32,36 @@
 // Cytadela 2025: Maximum enemies per level for save state
 #define MAX_SAVED_ENEMIES 64
 
+// Cytadela 2025: Maximum level modifications to track
+#define MAX_LEVEL_MODIFICATIONS 256
+
 // Cytadela 2025: Enemy state for save/load
 struct EnemySaveState {
   uint32_t uid;     // Mesh3DgUID - unique identifier for enemy
   int16_t hp;       // Current health (negative = dead)
   float posX, posZ; // Position (for corpse placement)
   bool isDead;      // Dead state flag
+};
+
+// Cytadela 2025: Track modified map entries (picked up items, destroyed
+// sprites)
+struct ModifiedMapEntry {
+  uint16_t offset; // Position offset in mLevelMap (x*8 + z*512 + 4)
+  uint16_t flags;  // New flags value at this offset
+};
+
+// Cytadela 2025: Track used slots (buttons/switches)
+struct ModifiedSlot {
+  uint32_t meshUID;   // Mesh UID of the slot mesh
+  uint8_t material;   // New material number (e.g., 52 = used)
+  uint8_t padding[3]; // Alignment padding
+};
+
+// Cytadela 2025: Track opened/closed doors
+struct ModifiedDoor {
+  uint32_t meshUID; // Mesh UID of the door mesh
+  bool isOpen;      // true = door is open
+  uint8_t padding[3];
 };
 
 struct SaveStruct {
@@ -60,6 +84,15 @@ struct SaveStruct {
   // Cytadela 2025: Enemy state data
   uint16_t enemyCount;                       // Number of enemies saved
   EnemySaveState enemies[MAX_SAVED_ENEMIES]; // Enemy states
+  // Cytadela 2025: Level modifications (picked items, used switches)
+  uint16_t modifiedMapCount; // Number of map modifications
+  ModifiedMapEntry
+      modifiedMaps[MAX_LEVEL_MODIFICATIONS]; // Map entry modifications
+  uint16_t modifiedSlotCount;                // Number of slot modifications
+  ModifiedSlot modifiedSlots[MAX_LEVEL_MODIFICATIONS]; // Slot modifications
+  // Cytadela 2025: Door modifications (opened/closed by buttons)
+  uint16_t modifiedDoorCount; // Number of door modifications
+  ModifiedDoor modifiedDoors[MAX_LEVEL_MODIFICATIONS]; // Door open states
 };
 
 class CytadelaSaveFile {

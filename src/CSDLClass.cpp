@@ -570,8 +570,10 @@ void CSDLClass::freeSounds() {
 
   // free sounds
   for (int32_t i = 0; i < mLoadedSoundsCount; ++i) {
-    Mix_FreeChunk(mSounds[i]);
-    mSounds[i] = nullptr;
+    if (mSounds[i]) {
+      Mix_FreeChunk(mSounds[i]);
+      mSounds[i] = nullptr;
+    }
   }
   mLoadedSoundsCount = 0;
 }

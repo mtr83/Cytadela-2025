@@ -111,6 +111,17 @@ struct SavedEnemyStates {
   bool isValid = false;
 };
 
+// Cytadela 2025: Saved level modifications for mid-game load
+struct SavedModifications {
+  uint16_t mapCount = 0;
+  uint16_t slotCount = 0;
+  uint16_t doorCount = 0;
+  ModifiedMapEntry maps[MAX_LEVEL_MODIFICATIONS];
+  ModifiedSlot slots[MAX_LEVEL_MODIFICATIONS];
+  ModifiedDoor doors[MAX_LEVEL_MODIFICATIONS];
+  bool isValid = false;
+};
+
 class CCytadelaGame {
 private:
   // objects
@@ -174,6 +185,8 @@ private:
       mPauseMenuResult; // Cytadela 2025: Result of last pause menu action
   SavedPosition mSavedPosition; // Cytadela 2025: Override position for load
   SavedEnemyStates mSavedEnemyStates; // Cytadela 2025: Enemy states for load
+  SavedModifications
+      mSavedModifications; // Cytadela 2025: Level modifications for load
 
   bool mActionMap[ACT_NUM_ACTIONS];
 
@@ -231,6 +244,11 @@ public:
   void saveEnemyStates(struct SaveStruct &save);
   void restoreEnemyStates(const struct SaveStruct &save);
   void setSavedEnemyStates(const struct SaveStruct &save); // Store for runGame
+
+  // Cytadela 2025: Level modification saving for mid-game saves
+  void saveLevelModifications(struct SaveStruct &save);
+  void
+  setSavedModifications(const struct SaveStruct &save); // Store for runGame
 };
 
 #endif

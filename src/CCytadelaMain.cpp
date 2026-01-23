@@ -1341,6 +1341,8 @@ void CCytadelaMain::runMain() {
       mLevel = save.level;
       mState.difficult = save.difficult;
       mActualComplex = save.actualComplex;
+      fprintf(stderr, "[DEBUG] Main menu load: level=%d actualComplex=%d\n",
+              mLevel, mActualComplex);
       mState.bomb = save.bomb;
       mState.currentWeapon = save.currentWeapon; // Cytadela 2025
       mCplxCounter = save.cplxCounter;
@@ -1351,7 +1353,18 @@ void CCytadelaMain::runMain() {
       if (save.hasPosition) {
         game.setSavedPosition(save.posX, save.posZ, save.rotation);
       }
-      goto loaded;
+      // Cytadela 2025: Set saved enemy states if available
+      if (save.enemyCount > 0) {
+        game.setSavedEnemyStates(save);
+      }
+      // Cytadela 2025: Set saved level modifications if available
+      if (save.modifiedMapCount > 0 || save.modifiedSlotCount > 0 ||
+          save.modifiedDoorCount > 0) {
+        game.setSavedModifications(save);
+      }
+      // Cytadela 2025: Jump directly to gameplay, NOT loaded (which has level
+      // progression logic)
+      goto gameplay;
     }
     case MENUACT_START_TR1:
       mLevel = TRAINING1;
@@ -1508,8 +1521,13 @@ void CCytadelaMain::runMain() {
         save.posZ = game.getPlayerZ();
         save.rotation = game.getPlayerRotation();
         save.hasPosition = true;
+        fprintf(stderr,
+                "[DEBUG] Saving position: x=%.2f z=%.2f rotation=%.2f\n",
+                save.posX, save.posZ, save.rotation);
         // Cytadela 2025: Save enemy states (dead/alive, HP, positions)
         game.saveEnemyStates(save);
+        // Cytadela 2025: Save level modifications (picked items, used slots)
+        game.saveLevelModifications(save);
         saveFile.setSave(0, save);
         saveFile.write(mSysDirPath);
         // Show save success message and clear input before resuming
@@ -1557,6 +1575,10 @@ void CCytadelaMain::runMain() {
             // Cytadela 2025: Set saved enemy states if available
             if (save.enemyCount > 0) {
               game.setSavedEnemyStates(save);
+            }
+            // Cytadela 2025: Set saved level modifications if available
+            if (save.modifiedMapCount > 0 || save.modifiedSlotCount > 0) {
+              game.setSavedModifications(save);
             }
             loadSuccess = true;
           }
@@ -1629,6 +1651,8 @@ void CCytadelaMain::runMain() {
     mSDL->drawFrame();
 
     if (mState.energy == 0) {
+      // Cytadela 2025: Disable "Return to Game" after death - session has ended
+      menu.setGameInProgress(false);
       if (not gameOver())
         errorScreen("COULDN'T DISPLAY 'GAME OVER' SCREEN :(");
       continue;
